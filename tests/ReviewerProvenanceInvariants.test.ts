@@ -79,6 +79,8 @@ const createIteration =
                 [],
 
             testReport: {
+                stdoutTruncated: false,
+                stderrTruncated: false,
                 oracleStatus:
                     'NOT_AVAILABLE',
 
@@ -179,7 +181,10 @@ const createIteration =
                 0,
 
             oracleDurationMs:
-                0,
+                null,
+
+            oracleDurationAvailable:
+                false,
 
             orchestrationOverheadMs:
                 0,

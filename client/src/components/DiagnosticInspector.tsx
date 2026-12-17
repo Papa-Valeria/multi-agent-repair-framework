@@ -1,11 +1,13 @@
 import React from 'react';
 import { SastFinding, TestExecutionReport, OracleStatus } from '../types.js';
+import { formatDuration, formatRate, oracleLabel } from '../utils/semanticDisplay.js';
 
 
 interface Props {
   readonly semgrepStatus: OracleStatus | null;
   readonly findings: readonly SastFinding[];
   readonly testReport?: TestExecutionReport | undefined;
+  readonly testPassRatePct?: number | null | undefined;
 }
 
 interface OraclePresentation {
@@ -82,7 +84,7 @@ function testOraclePresentation(
   switch (status) {
     case 'PASS':
       return {
-        label: '100% Pass',
+        label: 'Passed',
         background: '#1b4728',
         color: '#4ec9b0'
       };
@@ -119,20 +121,21 @@ function testOraclePresentation(
 }
 
 
-export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, semgrepStatus }) => {
+export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, semgrepStatus, testPassRatePct }) => {
   const semgrep = semgrepPresentation(semgrepStatus, findings.length);
   const testOracle = testOraclePresentation(testReport?.oracleStatus ?? null);
 
   const hasObservedTestMetrics =
     testReport?.oracleStatus === 'PASS' ||
     testReport?.oracleStatus === 'FAIL';
-
+  const displayedPassRate = testPassRatePct !== undefined ? testPassRatePct
+    : testReport && hasObservedTestMetrics && testReport.totalTests > 0 ? testReport.passRate * 100 : null;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '14px' }}>
-      <div style={{ background: '#252526', padding: '14px 18px', borderRadius: '4px', border: '1px solid #333' }}>
+    <div className="verification-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px', marginTop: '14px' }}>
+      <div style={{ background: 'var(--surface, #fff)', padding: '18px', borderRadius: 10, border: '1px solid var(--border, #e2e8f0)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <h3 style={{ margin: 0, fontSize: '0.9rem', color: '#fff', fontWeight: 600 }}>
+          <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text, #1e293b)', fontWeight: 600 }}>
             Oracolo Statico: Semgrep SAST
           </h3>
           <span style={{
@@ -143,7 +146,7 @@ export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, se
             color: semgrep.color,
             fontWeight: 600
           }}>
-            {semgrep.label}
+            {oracleLabel(semgrepStatus)} · {semgrep.label}
           </span>
         </div>
 
@@ -216,9 +219,9 @@ export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, se
           </div>
         )}
       </div>
-      <div style={{ background: '#252526', padding: '14px 18px', borderRadius: '4px', border: '1px solid #333' }}>
+      <div style={{ background: 'var(--surface, #fff)', padding: '18px', borderRadius: 10, border: '1px solid var(--border, #e2e8f0)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <h3 style={{ margin: 0, fontSize: '0.9rem', color: '#fff', fontWeight: 600 }}>
+          <h3 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text, #1e293b)', fontWeight: 600 }}>
             Oracolo Dinamico: Test Harness
           </h3>
           <span style={{
@@ -229,7 +232,7 @@ export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, se
             color: testOracle.color,
             fontWeight: 600
           }}>
-            {testOracle.label}
+            {oracleLabel(testReport?.oracleStatus)} · {testOracle.label}
           </span>
         </div>
 
@@ -242,7 +245,7 @@ export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, se
             }}
           >
             Exit code {testReport.exitCode ?? 'n/d'} ·
-            {' '}Pass rate {(testReport.passRate * 100).toFixed(1)}% ·
+            {' '}Pass rate {formatRate(displayedPassRate)} ·
             {' '}passed {testReport.passedTests}/{testReport.totalTests} ·
             {' '}failed {testReport.failedTests} ·
             {' '}errors {testReport.errorTests} ·
@@ -264,7 +267,7 @@ export const DiagnosticsInspector: React.FC<Props> = ({ findings, testReport, se
             }}
           >
             Tutte le asserzioni superate in{' '}
-            {testReport.executionDurationMs.toFixed(1)} ms.
+            {formatDuration(testReport.executionDurationMs)}.
           </p>
         ) : testReport.oracleStatus === 'NOT_AVAILABLE' ? (
           <p

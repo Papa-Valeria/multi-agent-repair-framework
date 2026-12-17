@@ -170,6 +170,12 @@ const functionalReportNotAvailable:
     rawStderr:
         '',
 
+    stdoutTruncated:
+        false,
+
+    stderrTruncated:
+        false,
+
     executionDurationMs:
         0
 };

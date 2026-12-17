@@ -15,7 +15,8 @@ const TELEMETRY: ComputationalTelemetry = {
   completionTokens: null,
   tokenUsageAvailable: false,
   inferenceDurationMs: 0,
-  oracleDurationMs: 0,
+  oracleDurationMs: null,
+  oracleDurationAvailable: false,
   orchestrationOverheadMs: 0,
   totalDurationMs: 0,
   agentUsage: {

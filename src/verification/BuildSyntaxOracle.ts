@@ -5,16 +5,19 @@ import type {
     BuildSyntaxOracleEvidence,
     OracleResult
 } from '../types/domain.js';
-import { ProcessRunner } from './ProcessRunner.js';
+import { ProcessRunner, type ProcessResult } from './ProcessRunner.js';
+import { observeBuildEvidence } from './BuildEvidence.js';
 
 export interface BuildSyntaxEvaluationParams {
+    readonly requiredFiles?: readonly string[];
     readonly config?: BuildOracleConfig;
     readonly required: boolean;
 }
 
 export class BuildSyntaxOracle {
     constructor(
-        private readonly repoRoot: string
+        private readonly repoRoot: string,
+        private readonly javaLauncher?: (root: string, timeoutMs: number) => Promise<ProcessResult>
     ) { }
 
     public async evaluate(
@@ -90,17 +93,19 @@ export class BuildSyntaxOracle {
         }
 
         try {
-            const result = await ProcessRunner.execute(
-                command,
-                args,
-                {
-                    cwd: executionCwd,
-                    timeoutMs,
-                    envAllowList
-                }
-            );
+            const result = this.javaLauncher
+                ? await this.javaLauncher(executionCwd, timeoutMs)
+                : await ProcessRunner.execute(
+                    command,
+                    args,
+                    {
+                        cwd: executionCwd,
+                        timeoutMs,
+                        envAllowList
+                    }
+                );
 
-            const evidence: BuildSyntaxOracleEvidence = {
+            const processEvidence: BuildSyntaxOracleEvidence = {
                 command,
                 args,
                 cwd: executionCwd,
@@ -116,6 +121,27 @@ export class BuildSyntaxOracle {
                     ? { executionError: result.executionError }
                     : {})
             };
+            let evidence = processEvidence;
+            try {
+                if (!result.executionError?.startsWith('UNCONFIRMED_PROCESS_CLEANUP:')) {
+                    evidence = {
+                        ...processEvidence,
+                        buildEvidence: observeBuildEvidence(
+                            result.stdout, result.stdoutTruncated, params.requiredFiles ?? []
+                        )
+                    };
+                }
+            } catch (error: unknown) {
+                const executionError = `Build manifest protocol: ${this.errorMessage(error)}`;
+                return {
+                    oracle: 'BUILD_SYNTAX',
+                    status: 'EXECUTION_ERROR',
+                    required,
+                    durationMs: performance.now() - startedAt,
+                    summary: executionError,
+                    evidence: { ...processEvidence, executionError }
+                };
+            }
 
             if (result.timedOut) {
                 return {

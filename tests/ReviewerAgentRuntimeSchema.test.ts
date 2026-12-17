@@ -47,6 +47,8 @@ const buildSyntaxPass:
         'Build/Syntax superato.',
 
     evidence: {
+        stdoutTruncated: false,
+        stderrTruncated: false,
         command:
             'python',
 
@@ -81,6 +83,8 @@ const buildSyntaxPass:
 
 const failedTestReport:
     TestExecutionReport = {
+    stdoutTruncated: false,
+    stderrTruncated: false,
     oracleStatus:
         'FAIL',
 

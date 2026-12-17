@@ -1,4 +1,5 @@
 import React from 'react';
+import type { OracleResult } from '../../../src/types/domain.js';
 import type {
   AutonomousPipelineStatus,
   LivePipelinePhase,
@@ -24,6 +25,7 @@ interface PipelineStatusPanelProps {
   readonly maxIterations: number;
   readonly selectedIteration: number;
   readonly hasIterations: boolean;
+  readonly oracleResults?: readonly Pick<OracleResult, 'oracle' | 'status'>[] | undefined;
 }
 
 export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
@@ -36,7 +38,8 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
   currentIteration,
   maxIterations,
   selectedIteration,
-  hasIterations
+  hasIterations,
+  oracleResults
 }) => {
   const presentation = pipelinePresentation(livePhase, autonomousStatus, isRunning, replayRunId);
   const color = pipelineToneColor(presentation.tone);
@@ -44,16 +47,17 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
   return (
     <section
       aria-label="Stato pipeline"
+      className="pipeline-panel"
       style={{
         display: 'grid',
         gridTemplateColumns:
-          'minmax(0, 1fr) auto auto auto auto',
+          'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
         gap: 12,
         alignItems: 'center',
         padding: '10px 14px',
-        background: '#202020',
-        border: '1px solid #333',
-        borderRadius: 4
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 12
       }}
     >
       <div
@@ -81,7 +85,7 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
         <div style={{ minWidth: 0 }}>
           <div
             style={{
-              color: '#eee',
+              color: 'var(--text)',
               fontSize: '0.78rem',
               fontWeight: 700
             }}
@@ -114,10 +118,22 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
           )
         }
       />
+      <div className="execution-observations">
+        <ol>{[
+          ['Inspection', livePhase === 'INSPECTION' ? livePhase : null],
+          ['Candidate', livePhase === 'EVALUATION' ? livePhase : hasIterations ? 'Recorded history' : null],
+          ['Applicability', oracleResults?.find((item) => item.oracle === 'APPLICABILITY')?.status],
+          ['Build', oracleResults?.find((item) => item.oracle === 'BUILD_SYNTAX')?.status],
+          ['Semgrep', oracleResults?.find((item) => item.oracle === 'SEMGREP')?.status],
+          ['Functional Test', oracleResults?.find((item) => item.oracle === 'FUNCTIONAL_TEST')?.status],
+          ['Refinement', livePhase === 'REFINEMENT' ? livePhase : null]
+        ].map(([label, observation]) => <li key={label}><strong>{label}</strong><small>{observation ?? 'Not separately observed'}</small></li>)}</ol>
+        <p>Live phase and last recorded observations only; no per-gate progress is inferred.</p>
+      </div>
 
       <Metric
         label="Strategia"
-        value={executionMode ?? '-'}
+        value={executionMode === 'BASELINE' ? 'Baseline' : executionMode === 'MULTI_AGENT' ? 'Multi-Agent' : 'Not observed'}
         color={
           executionMode === 'MULTI_AGENT'
             ? '#4a9fd2'
@@ -126,11 +142,11 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
       />
 
       <Metric
-        label="Iterazione sessione"
+        label="Target iterazione sessione"
         value={
           maxIterations > 0
             ? `${currentIteration}/${maxIterations}`
-            : '-'
+            : 'Not observed'
         }
       />
 
@@ -138,8 +154,8 @@ export const PipelineStatusPanel: React.FC<PipelineStatusPanelProps> = ({
         label="Vista"
         value={
           hasIterations
-            ? `Iter ${selectedIteration}`
-            : '-'
+            ? `Semantic history ${selectedIteration}`
+            : 'No semantic history'
         }
       />
     </section>

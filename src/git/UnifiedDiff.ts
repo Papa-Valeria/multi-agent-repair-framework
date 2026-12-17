@@ -6,12 +6,14 @@ export interface ParsedHunk {
     readonly lines: Array<{
         readonly kind: ' ' | '-' | '+';
         readonly text: string;
+        readonly noNewlineAtEnd?: true;
     }>;
 }
 
 export interface ParsedFileDiff {
     readonly file: string;
     readonly isNewFile: boolean;
+    readonly gitHeader?: string;
     readonly hunks: ParsedHunk[];
 }
 
@@ -73,10 +75,7 @@ interface LogicalText {
 const toLogicalText = (
     content: string
 ): LogicalText => {
-    const normalized =
-        content.replace(/\r\n/g, '\n');
-
-    if (normalized.length === 0) {
+    if (content.length === 0) {
         return {
             lines: [],
             hasFinalNewline: false
@@ -84,10 +83,10 @@ const toLogicalText = (
     }
 
     const hasFinalNewline =
-        normalized.endsWith('\n');
+        content.endsWith('\n');
 
     const lines =
-        normalized.split('\n');
+        content.split('\n');
 
     if (hasFinalNewline) {
         lines.pop();
@@ -177,7 +176,7 @@ export function createFullReplacementDiff(
         toLogicalText(original);
 
     const newText =
-        toLogicalText(modified);
+        toLogicalText(status === 'NEW' ? normalizedModified : modified);
 
     if (
         status === 'NEW' &&
@@ -271,12 +270,20 @@ export function createFullReplacementDiff(
 
 
 export function parseFileDiffs(diffText: string): ParsedFileDiff[] {
+    return parseFileDiffsInternal(diffText);
+}
+
+function parseFileDiffsInternal(
+    diffText: string,
+    offsets?: Map<ParsedFileDiff | ParsedHunk, number>
+): ParsedFileDiff[] {
     const lines = diffText.replace(/\r\n/g, '\n').split('\n');
 
     const files: ParsedFileDiff[] = [];
 
     let currentFile: ParsedFileDiff | null = null;
     let currentHunk: ParsedHunk | null = null;
+    let currentGitHeader: string | undefined;
 
     for (let index = 0; index < lines.length; index++) {
         const line = lines[index]!;
@@ -284,6 +291,7 @@ export function parseFileDiffs(diffText: string): ParsedFileDiff[] {
         if (line.startsWith('diff --git ')) {
             currentFile = null;
             currentHunk = null;
+            currentGitHeader = line;
             continue;
         }
 
@@ -306,10 +314,14 @@ export function parseFileDiffs(diffText: string): ParsedFileDiff[] {
             currentFile = {
                 file: targetFile,
                 isNewFile,
+                ...(currentGitHeader !== undefined
+                    ? { gitHeader: currentGitHeader }
+                    : {}),
                 hunks: []
             };
 
             files.push(currentFile);
+            offsets?.set(currentFile, index);
 
             currentHunk = null;
 
@@ -334,11 +346,23 @@ export function parseFileDiffs(diffText: string): ParsedFileDiff[] {
             };
 
             currentFile.hunks.push(currentHunk);
+            offsets?.set(currentHunk, index);
 
             continue;
         }
 
-        if (!currentHunk || line.startsWith('\\')) {
+        if (!currentHunk) {
+            continue;
+        }
+
+        if (line.startsWith('\\')) {
+            const previousLine = currentHunk.lines.at(-1);
+            if (line === '\\ No newline at end of file' && previousLine) {
+                currentHunk.lines[currentHunk.lines.length - 1] = {
+                    ...previousLine,
+                    noNewlineAtEnd: true
+                };
+            }
             continue;
         }
 
@@ -412,8 +436,76 @@ function containsNoOpChangeGroup(
     return false;
 }
 
-export function validatePatchStructure(diffText: string): PatchStructureValidation {
-    const fileDiffs = parseFileDiffs(diffText);
+function getEofOnlyOldSuffix(
+    rawLines: readonly string[],
+    fileDiff: ParsedFileDiff,
+    hunk: ParsedHunk,
+    fileOffset: number,
+    hunkOffset: number
+): Buffer | null {
+    const file = fileDiff.file;
+    if (rawLines[fileOffset] !== `--- a/${file}` ||
+        rawLines[fileOffset + 1] !== `+++ b/${file}` ||
+        (fileDiff.gitHeader !== undefined && fileDiff.gitHeader !== `diff --git a/${file} b/${file}`) ||
+        hunk.oldStart < 1 || hunk.newStart < 1 ||
+        !/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@(?: [^\r]*)?$/.test(rawLines[hunkOffset] ?? '')) {
+        return null;
+    }
+
+    const marker = '\\ No newline at end of file';
+    const oldSide: string[] = [];
+    const newSide: string[] = [];
+    let markedSide: '-' | '+' | undefined;
+    let phase: ' ' | '-' | '+' = ' ';
+    let offset = hunkOffset + 1;
+    for (const { kind } of hunk.lines) {
+        const raw = rawLines[offset++];
+        if (raw?.[0] !== kind || (phase !== ' ' && kind === ' ') || (phase === '+' && kind === '-')) {
+            return null;
+        }
+        phase = kind;
+        const text = raw.slice(1);
+        if (kind !== '+') oldSide.push(text);
+        if (kind !== '-') newSide.push(text);
+
+        if (rawLines[offset] === marker) {
+            if (kind === ' ' || markedSide !== undefined) return null;
+            markedSide = kind;
+            offset++;
+            if (kind === '-' && rawLines[offset]?.[0] !== '+') return null;
+        } else if (markedSide === '+') {
+            return null;
+        }
+    }
+
+    const next = rawLines[offset];
+    if (!markedSide || oldSide.length !== hunk.oldCount || newSide.length !== hunk.newCount ||
+        oldSide.length !== newSide.length ||
+        !(next?.startsWith('diff --git ') ||
+          (next?.startsWith('--- ') && rawLines[offset + 1]?.startsWith('+++ ') && rawLines[offset + 2]?.startsWith('@@ ')) ||
+          (next === '' && offset === rawLines.length - 1))) {
+        return null;
+    }
+
+    const terminatedSide = markedSide === '-' ? newSide : oldSide;
+    const last = terminatedSide.length - 1;
+    const originalLast = terminatedSide[last]!;
+    // CR is part of the terminator only on the side that ends in LF.
+    terminatedSide[last] = originalLast.replace(/\r$/, '');
+    const identical = oldSide.every((text, index) => text === newSide[index]);
+    terminatedSide[last] = originalLast;
+    if (!identical) return null;
+
+    return Buffer.from(oldSide.join('\n') + (markedSide === '-' ? '' : '\n'), 'utf8');
+}
+
+export function validatePatchStructure(
+    diffText: string,
+    onEofOnlyReplacement?: (file: string, oldStart: number, oldSuffix: Buffer) => void
+): PatchStructureValidation {
+    const offsets = onEofOnlyReplacement ? new Map<ParsedFileDiff | ParsedHunk, number>() : undefined;
+    const fileDiffs = parseFileDiffsInternal(diffText, offsets);
+    const rawLines = onEofOnlyReplacement ? diffText.split('\n') : undefined;
     const violations: PatchStructureViolation[] = [];
 
     if (fileDiffs.length === 0) {
@@ -447,16 +539,23 @@ export function validatePatchStructure(diffText: string): PatchStructureValidati
             const contextLines = hunk.lines.filter((line) => line.kind === ' ');
 
             if (containsNoOpChangeGroup(hunk)) {
-                violations.push({
-                    file: fileDiff.file,
-                    hunkIndex,
-                    code: 'NO_OP_CHANGE_GROUP',
-                    message:
-                        `L'hunk ${hunkIndex + 1} di ` +
-                        `${fileDiff.file} contiene una ` +
-                        `sostituzione no-op: le righe ` +
-                        `rimosse e aggiunte sono identiche.`
-                });
+                const oldSuffix = rawLines && offsets && !fileDiff.isNewFile && hunkIndex === fileDiff.hunks.length - 1
+                    ? getEofOnlyOldSuffix(rawLines, fileDiff, hunk, offsets.get(fileDiff)!, offsets.get(hunk)!)
+                    : null;
+                if (oldSuffix !== null && onEofOnlyReplacement) {
+                    onEofOnlyReplacement(fileDiff.file, hunk.oldStart, oldSuffix);
+                } else {
+                    violations.push({
+                        file: fileDiff.file,
+                        hunkIndex,
+                        code: 'NO_OP_CHANGE_GROUP',
+                        message:
+                            `L'hunk ${hunkIndex + 1} di ` +
+                            `${fileDiff.file} contiene una ` +
+                            `sostituzione no-op: le righe ` +
+                            `rimosse e aggiunte sono identiche.`
+                    });
+                }
             }
 
             const actualOldCount = contextLines.length + removedLines.length;
@@ -857,7 +956,58 @@ function renderFileDiffs(fileDiffs: readonly ParsedFileDiff[]): string {
     return `${blocks.join('\n')}\n`;
 }
 
-export function applyHunksToContent(content: string, hunks: readonly ParsedHunk[]): string | null {
+function applyEofOnlyChange(content: string, hunk: ParsedHunk): string | null {
+    const oldSide = hunk.lines.filter((line) => line.kind !== '+');
+    const newSide = hunk.lines.filter((line) => line.kind !== '-');
+    const oldLast = oldSide.at(-1);
+    const newLast = newSide.at(-1);
+    if (oldLast?.kind !== '-' || newLast?.kind !== '+' ||
+        oldLast.noNewlineAtEnd === newLast.noNewlineAtEnd ||
+        hunk.lines.filter((line) => line.noNewlineAtEnd).length !== 1 ||
+        oldSide.length !== hunk.oldCount || newSide.length !== hunk.newCount ||
+        oldSide.length !== newSide.length ||
+        !oldSide.every((line, index) => line.text === newSide[index]?.text)) {
+        return null;
+    }
+
+    const hasFinalEol = content.endsWith('\n');
+    if (hasFinalEol === (oldLast.noNewlineAtEnd === true)) {
+        return null;
+    }
+
+    const sourceLines = content.replace(/\r\n/g, '\n').split('\n');
+    if (hasFinalEol) {
+        sourceLines.pop();
+    }
+    const start = sourceLines.length - oldSide.length;
+    const matches = findBlocks(sourceLines, oldSide.map((line) => normalize(line.text)));
+    if (matches.length !== 1 || matches[0] !== start ||
+        !oldSide.every((line, index) => line.text === sourceLines[start + index])) {
+        return null;
+    }
+
+    if (hasFinalEol) {
+        return content.slice(0, content.endsWith('\r\n') ? -2 : -1);
+    }
+
+    // A mixed-EOL or single-line source does not establish a CRLF convention.
+    const sourceEols = content.match(/\r?\n/g);
+    return content + (sourceEols?.every((eol) => eol === '\r\n') ? '\r\n' : '\n');
+}
+
+export function applyHunksToContent(
+    content: string,
+    hunks: readonly ParsedHunk[],
+    options?: { readonly preserveNewFileEof?: boolean; readonly applyRepairEofOnlyChange?: boolean }
+): string | null {
+    const [hunk] = hunks;
+    if (options?.applyRepairEofOnlyChange && hunks.length === 1 && hunk) {
+        const eofChange = applyEofOnlyChange(content, hunk);
+        if (eofChange !== null) {
+            return eofChange;
+        }
+    }
+
     const endOfLine = content.includes('\r\n') ? '\r\n' : '\n';
 
     if (content.trim() === '' && hunks.length > 0) {
@@ -867,9 +1017,10 @@ export function applyHunksToContent(content: string, hunks: readonly ParsedHunk[
             return null;
         }
 
-        const newLines = hunks.flatMap((hunk) => hunk.lines.map((line) => line.text));
-
-        return newLines.join(endOfLine);
+        const newLines = hunks.flatMap((hunk) => hunk.lines);
+        const lastLine = newLines.at(-1);
+        const finalEol = options?.preserveNewFileEof && lastLine && !lastLine.noNewlineAtEnd ? endOfLine : '';
+        return newLines.map((line) => line.text).join(endOfLine) + finalEol;
     }
 
     const fileLines = content.replace(/\r\n/g, '\n').split('\n');

@@ -13,6 +13,7 @@ import {
     ContextBuilder,
     type InitialContextParams
 } from '../src/orchestration/ContextBuilder.js';
+import { DEFAULT_PROMPT_PROFILE } from '../src/inference/PromptProfile.js';
 
 const temporaryDirectories:
     string[] = [];
@@ -138,12 +139,12 @@ describe(
         });
 
         it(
-            'mantiene invariato il prompt profile id esistente',
+            'identifica il prompt profile frozen condiviso dagli agenti',
             () => {
                 expect(
-                    ContextBuilder.PROMPT_PROFILE_ID
+                    DEFAULT_PROMPT_PROFILE.id
                 ).toBe(
-                    'context-builder-v1'
+                    'prompt-profile-v3'
                 );
             }
         );
@@ -220,7 +221,7 @@ describe(
         );
 
         it(
-            'non espone indiscriminatamente l intero sorgente del test',
+            'espone il contratto completo del test in sola lettura',
             async () => {
                 const repositoryRoot =
                     await createRepository();
@@ -237,50 +238,50 @@ describe(
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'SECRET_TEST_IMPLEMENTATION_MARKER'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'must-not-be-exposed'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'def helper_expected_value():'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'return 5'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'result = add(2, 3)'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'def unrelated_setup_helper():'
                 );
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'hidden_value = 123456'
                 );
             }
         );
 
         it(
-            'include il target completo ma soltanto il contratto estratto del test',
+            'include target completo e contratto del test senza estrazione euristica',
             async () => {
                 const repositoryRoot =
                     await createRepository();
@@ -321,7 +322,7 @@ describe(
 
                 expect(
                     payload
-                ).not.toContain(
+                ).toContain(
                     'SECRET_TEST_IMPLEMENTATION_MARKER'
                 );
             }

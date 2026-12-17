@@ -6,6 +6,7 @@ import {
 
 import {
     applyHunksToContent,
+    createFullReplacementDiff,
     measurePatchGrounding,
     parseFileDiffs
 } from '../src/git/UnifiedDiff.js';
@@ -19,6 +20,79 @@ const original = [
 describe(
     'Unified diff preview and application share one engine',
     () => {
+        it.each<[string, string, string, string]>([
+            ['CRLF', '\told  \r\nlast\r\n', '\tnew  \r\nlast\r\n', '-\told  \r\n-last\r\n+\tnew  \r\n+last\r\n'],
+            ['LF', '\told  \nlast\n', '\tnew  \nlast\n', '-\told  \n-last\n+\tnew  \n+last\n'],
+            ['mixed EOL and unterminated final lines', 'old\r\nlast', 'new\nlast  ',
+                '-old\r\n-last\n\\ No newline at end of file\n+new\n+last  \n\\ No newline at end of file\n']
+        ])('serializes REPAIR with exact bytes for %s', (_label, originalText, modifiedText, body) => {
+            const header = 'diff --git a/service.py b/service.py\n--- a/service.py\n+++ b/service.py\n@@ -1,2 +1,2 @@\n';
+            expect(createFullReplacementDiff('service.py', originalText, modifiedText, 'MODIFIED')).toBe(header + body);
+        });
+
+        it('keeps CREATE serialization unchanged for a CRLF buffer', () => {
+            expect(createFullReplacementDiff('service.py', '', '\tnew  \r\nlast', 'NEW')).toBe(
+                'diff --git a/service.py b/service.py\nnew file mode 100644\n--- /dev/null\n+++ b/service.py\n' +
+                '@@ -0,0 +1,2 @@\n+\tnew  \n+last\n\\ No newline at end of file\n'
+            );
+        });
+
+        it.each<[string, string[], string]>([
+            ['final LF', ['+value'], 'value\n'],
+            ['explicit no-newline marker', ['+value', '\\ No newline at end of file'], 'value'],
+            ['intentional final blank line', ['+value', '+'], 'value\n\n'],
+            ['tabs and trailing spaces', ['+\tvalue  '], '\tvalue  \n'],
+            ['empty content', [], '']
+        ])('preserves CREATE content with %s', (_label, lines, expected) => {
+            const count = lines.filter((line) => line.startsWith('+')).length;
+            const diff = ['--- /dev/null', '+++ b/service.py', `@@ -0,0 +${count ? 1 : 0},${count} @@`, ...lines, ''].join('\r\n');
+            const [file] = parseFileDiffs(diff);
+            const reconstructed = applyHunksToContent('', file!.hunks, { preserveNewFileEof: true });
+            expect(reconstructed).toBe(expected);
+            if (expected !== '') {
+                const serialized = createFullReplacementDiff(file!.file, '', reconstructed!, 'NEW');
+                expect(serialized?.includes('\\ No newline at end of file')).toBe(!expected.endsWith('\n'));
+            }
+        });
+
+        it.each<[string, string, string[], string]>([
+            ['LF', 'old\n', ['-old', '+new'], 'new\n'],
+            ['CRLF', 'old\r\n', ['-old', '+new'], 'new\r\n'],
+            ['explicit EOF-only removal', 'old\n', ['-old', '+old', '\\ No newline at end of file'], 'old\n'],
+            ['explicit EOF-only addition', 'old', ['-old', '\\ No newline at end of file', '+old'], 'old']
+        ])('keeps existing REPAIR reconstruction for %s', (_label, source, lines, expected) => {
+            const [file] = parseFileDiffs(['--- a/service.py', '+++ b/service.py', '@@ -1 +1 @@', ...lines].join('\n'));
+            expect(applyHunksToContent(source, file!.hunks)).toBe(expected);
+        });
+
+        it.each<[string, string, string, string[], string | null]>([
+            ['adds final LF with tabs and trailing spaces', '\told  ', '@@ -1 +1 @@',
+                ['-\told  ', '\\ No newline at end of file', '+\told  '], '\told  \n'],
+            ['adds final LF to a whitespace-only file', '\t  ', '@@ -1 +1 @@',
+                ['-\t  ', '\\ No newline at end of file', '+\t  '], '\t  \n'],
+            ['removes final LF', 'old\n', '@@ -1 +1 @@',
+                ['-old', '+old', '\\ No newline at end of file'], 'old'],
+            ['adds final CRLF for a CRLF source', 'top\r\nold', '@@ -2 +2 @@',
+                ['-old', '\\ No newline at end of file', '+old'], 'top\r\nold\r\n'],
+            ['removes final CRLF without changing mixed endings', 'top\r\nnext\nold\r\n', '@@ -3 +3 @@',
+                ['-old', '+old', '\\ No newline at end of file'], 'top\r\nnext\nold'],
+            ['uses LF when the source has mixed endings', 'top\r\nnext\nold', '@@ -3 +3 @@',
+                ['-old', '\\ No newline at end of file', '+old'], 'top\r\nnext\nold\n'],
+            ['removes only one EOL from trailing blank lines', 'old\n\n\n', '@@ -1,3 +1,3 @@',
+                [' old', ' ', '-', '+', '\\ No newline at end of file'], 'old\n\n'],
+            ['does not toggle EOF for an interior match', 'old\nlater\n', '@@ -1 +1 @@',
+                ['-old', '+old', '\\ No newline at end of file'], 'old\nlater\n'],
+            ['does not toggle EOF for an ambiguous match', 'old\nold\n', '@@ -2 +2 @@',
+                ['-old', '+old', '\\ No newline at end of file'], null],
+            ['does not toggle EOF when both sides have markers', 'old', '@@ -1 +1 @@',
+                ['-old', '\\ No newline at end of file', '+old', '\\ No newline at end of file'], 'old'],
+            ['leaves combined content and EOF changes on the default path', 'old\n', '@@ -1 +1 @@',
+                ['-old', '+new', '\\ No newline at end of file'], 'new\n']
+        ])('REPAIR EOF preview %s', (_label, source, header, lines, expected) => {
+            const [file] = parseFileDiffs(['--- a/service.py', '+++ b/service.py', header, ...lines].join('\r\n'));
+            expect(applyHunksToContent(source, file!.hunks, { applyRepairEofOnlyChange: true })).toBe(expected);
+        });
+
         it(
             'never appends hunk lines after the file when the diff context does not exist',
             () => {
@@ -49,13 +123,7 @@ describe(
                         original,
                         fileDiff!.hunks
                     )
-                ).toBe(
-                    [
-                        'def authenticate(token: str) -> bool:',
-                        '    query = "SELECT * FROM tokens WHERE t = " + token',
-                        '    return bool(cursor.fetchone())'
-                    ].join('\n')
-                );
+                ).toBeNull();
             }
         );
 

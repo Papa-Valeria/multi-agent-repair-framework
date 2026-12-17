@@ -432,11 +432,13 @@ describe(
                 await expect(
                     gitManager.applyPatch(
                         patch,
-                        createScope(),
+                        createScope([
+                            'generated-link/new-file.txt'
+                        ]),
                         'FUZZY'
                     )
                 ).rejects.toThrow(
-                    'La patch risultava applicabile in modalità FUZZY, ma l’applicazione è fallita.'
+                    'Il path risolve fuori dal repository'
                 );
 
                 expect(
@@ -566,7 +568,9 @@ describe(
                 await expect(
                     gitManager.applyPatch(
                         patch,
-                        createScope(),
+                        createScope([
+                            '../outside.txt'
+                        ]),
                         'FUZZY'
                     )
                 ).rejects.toThrow();
@@ -595,7 +599,9 @@ describe(
                 await expect(
                     gitManager.applyPatch(
                         patch,
-                        createScope(),
+                        createScope([
+                            '.git/config'
+                        ]),
                         'FUZZY'
                     )
                 ).rejects.toThrow(

@@ -1,4 +1,6 @@
 import {
+  afterAll,
+  beforeAll,
   describe,
   expect,
   it
@@ -6,6 +8,13 @@ import {
 
 import { DiffScoper } from '../src/verification/DiffScoper.js';
 import { SastFinding } from '../src/types/domain.js';
+import { createSourceFixture } from './helpers/SourceFixture.js';
+
+let fixture: Awaited<ReturnType<typeof createSourceFixture>>;
+beforeAll(async () => {
+  fixture = await createSourceFixture('diff-scoper-boundary-', { 'src/auth.py': 'existing_line()\n' });
+});
+afterAll(async () => { await fixture?.cleanup(); });
 
 describe(
   'DiffScoper - Deterministic Boundary Verification',
@@ -111,7 +120,8 @@ describe(
             mockFindings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(1);
@@ -154,7 +164,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'REPAIR'
+            'REPAIR',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(1);
@@ -193,7 +204,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(0);
@@ -234,7 +246,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'REPAIR'
+            'REPAIR',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(0);
@@ -267,7 +280,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(1);
@@ -300,7 +314,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(0);
@@ -354,7 +369,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(1);
@@ -430,7 +446,8 @@ describe(
             findings,
             ranges,
             ['src/auth.py'],
-            'CREATE'
+            'CREATE',
+            fixture.repositoryRoot
           );
 
         expect(scoped).toHaveLength(1);

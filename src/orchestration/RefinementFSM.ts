@@ -1,10 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import {
   CoderAgent,
   CoderModelInvocationError,
   CoderOutputExtractionError
 } from '../agents/CoderAgent.js';
 import { ReviewerAgent } from '../agents/ReviewerAgent.js';
-import { GitManager, type PatchScope } from '../git/GitManager.js';
+import {
+  GitManager,
+  type PatchApplyMode,
+  type PatchScope
+} from '../git/GitManager.js';
+import { parseFileDiffs, validatePatchStructure } from '../git/UnifiedDiff.js';
+import { hasUnconfirmedCleanup, rollbackNotAttempted } from '../git/RepositoryQuarantine.js';
 import { TelemetryTracker } from '../telemetry/TelemetryTracker.js';
 import type {
   CumulativeRemediation,
@@ -45,6 +52,23 @@ import {
   type TerminalStateResolution
 } from './TerminalStatePolicy.js';
 import type { ExperimentLimits } from '../types/analytics.js';
+import type {
+  CandidateV5,
+  CoderInvocationV5,
+  OracleDecisionV5,
+  OracleObservationV5,
+  PatchProvenanceV5,
+  PatchNormalizationKindV1,
+  ReplicationIdentityV5,
+  ReviewerInvocationV5,
+  SemanticIterationV5,
+  TechnicalAttemptV5,
+  TechnicalGateObservationV5
+} from '../types/experimentV5.js';
+import type { V5RuntimeRecords } from '../types/experimentV5Runtime.js';
+import type {
+  PatchStructureValidation
+} from '../git/UnifiedDiff.js';
 
 export type SSEPublisher = (event: WorkbenchStreamEvent) => void;
 
@@ -56,10 +80,61 @@ interface AppliedPatchEvaluation {
 }
 
 interface ApplicablePatchGeneration {
+  readonly rawPatch: string;
+  readonly rawPatchHash: string;
+  readonly structuralViolations: PatchProvenanceV5['structuralViolations'];
+  readonly normalizedPatch: string | null;
+  readonly normalizedPatchHash: string | null;
   readonly patchDiff: string;
   readonly patchHash: string;
   readonly applicability: OracleResult<'APPLICABILITY'>;
   readonly technicalAttempts: number;
+  readonly provenanceIndex: number;
+  readonly coderInvocationId: string;
+  readonly technicalAttempt: number;
+  readonly semanticIterationTarget: number;
+}
+
+interface CoderInvocationStart {
+  readonly invocationId: string;
+  readonly semanticIterationTarget: number;
+  readonly attempt: number;
+  readonly technicalAttempt: number;
+  readonly usageStartIndex: number;
+}
+
+interface RuntimeCandidateRecord {
+  readonly candidateOrdinal: number;
+  readonly semanticIterationTarget: number;
+  readonly coderInvocationId: string;
+  readonly technicalAttempt: number;
+  readonly applicability: CandidateV5['applicability'];
+  readonly provenanceIndex: number;
+}
+
+class TechnicalGateHashError extends Error {
+  constructor(readonly originalError: unknown) {
+    super(
+      originalError instanceof Error
+        ? originalError.message
+        : String(originalError)
+    );
+    this.name = 'TechnicalGateHashError';
+  }
+}
+
+class TechnicalGateOracleError extends Error {
+  constructor(readonly originalError: unknown) {
+    super(originalError instanceof Error ? originalError.message : String(originalError));
+    this.name = 'TechnicalGateOracleError';
+  }
+}
+
+class TechnicalGateNormalizationError extends Error {
+  constructor(readonly originalError: unknown) {
+    super(originalError instanceof Error ? originalError.message : String(originalError));
+    this.name = 'TechnicalGateNormalizationError';
+  }
 }
 
 class CoderPatchGenerationError extends Error {
@@ -72,9 +147,72 @@ class CoderPatchGenerationError extends Error {
   }
 }
 
+function createBlockedFunctionalTestResult(
+  blockedBy: OracleName,
+  blockedReason: string,
+  summary: string
+): OracleResult<'FUNCTIONAL_TEST'> {
+  return {
+    oracle: 'FUNCTIONAL_TEST',
+    status: 'BLOCKED',
+    required: true,
+    durationMs: 0,
+    summary,
+    blockedBy,
+    blockedReason,
+    evidence: {
+      report: {
+        oracleStatus: 'BLOCKED',
+        command: null,
+        args: [],
+        cwd: null,
+        timeoutMs: null,
+        envAllowList: [],
+        oracleFilesExecuted: [],
+        implicitDiscoveryUsed: false,
+        expectedExitPolicy: null,
+        exitCode: null,
+        suitePassed: false,
+        timedOut: false,
+        oracleFailed: false,
+        totalTests: 0,
+        passedTests: 0,
+        failedTests: 0,
+        skippedTests: 0,
+        xfailedTests: 0,
+        xpassedTests: 0,
+        errorTests: 0,
+        passRate: 0,
+        durationMs: 0,
+        failureDetails: [],
+        stdout: '',
+        stderr: '',
+        rawStdout: '',
+        rawStderr: '',
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        executionDurationMs: 0
+      }
+    }
+  };
+}
+
 export class RefinementFSM {
   private initialHead: string | undefined;
+  private unconfirmedCleanup = false;
   private rollbackResult: RollbackResult | undefined;
+  private patchProvenances: PatchProvenanceV5[] = [];
+  private readonly coderInvocations: CoderInvocationV5[] = [];
+  private readonly technicalAttempts: TechnicalAttemptV5[] = [];
+  private readonly technicalGateObservations: TechnicalGateObservationV5[] = [];
+  private readonly gateFailureProvenance = new Map<number, number>();
+  private readonly runtimeCandidates: RuntimeCandidateRecord[] = [];
+  private readonly semanticIterations: SemanticIterationV5[] = [];
+  private readonly reviewerInvocations: ReviewerInvocationV5[] = [];
+  private readonly materializationBlockers: string[] = [];
+  private readonly coderAttemptByTarget = new Map<number, number>();
+  private readonly assignedReplicationIdentity:
+    ReplicationIdentityV5 | undefined;
 
 
   constructor(
@@ -88,8 +226,375 @@ export class RefinementFSM {
     private readonly contextBuilder: ContextBuilder,
     private readonly telemetryTracker: TelemetryTracker,
     private readonly limits: ExperimentLimits,
-    private readonly ssePublisher?: SSEPublisher
-  ) { }
+    private readonly ssePublisher?: SSEPublisher,
+    replicationIdentity?: ReplicationIdentityV5
+  ) {
+    this.assignedReplicationIdentity =
+      replicationIdentity === undefined
+        ? undefined
+        : Object.freeze({ ...replicationIdentity });
+  }
+
+  public getPatchProvenances(): readonly PatchProvenanceV5[] {
+    return Object.freeze([...this.patchProvenances]);
+  }
+
+  public getReplicationIdentity():
+    ReplicationIdentityV5 | undefined {
+    return this.assignedReplicationIdentity;
+  }
+
+  public getV5RuntimeRecords(): V5RuntimeRecords {
+    return {
+      observationVersion: 1,
+      technicalGateObservations: Object.freeze([...this.technicalGateObservations]),
+      coderInvocations: Object.freeze([...this.coderInvocations]),
+      technicalAttempts: Object.freeze(this.technicalAttempts.map((attempt) => {
+        const index = this.gateFailureProvenance.get(attempt.technicalAttempt);
+        return index === undefined ? attempt : {
+          ...attempt,
+          patch: this.patchProvenances[index]!
+        };
+      })),
+      candidates: Object.freeze(this.runtimeCandidates.map((candidate) => {
+        const patch = this.patchProvenances[candidate.provenanceIndex];
+        if (patch === undefined) {
+          throw new Error(
+            `Patch provenance ${candidate.provenanceIndex} non disponibile.`
+          );
+        }
+        return {
+          candidateOrdinal: candidate.candidateOrdinal,
+          semanticIterationTarget: candidate.semanticIterationTarget,
+          coderInvocationId: candidate.coderInvocationId,
+          applicability: candidate.applicability,
+          patch
+        };
+      })),
+      semanticIterations: Object.freeze([...this.semanticIterations]),
+      reviewerInvocations: Object.freeze([...this.reviewerInvocations]),
+      materializationBlockers: Object.freeze([...this.materializationBlockers])
+    };
+  }
+
+  private beginCoderInvocation(
+    semanticIterationTarget: number,
+    technicalAttempt: number
+  ): CoderInvocationStart {
+    const attempt =
+      (this.coderAttemptByTarget.get(semanticIterationTarget) ?? 0) + 1;
+    this.coderAttemptByTarget.set(semanticIterationTarget, attempt);
+    return {
+      invocationId: randomUUID(),
+      semanticIterationTarget,
+      attempt,
+      technicalAttempt,
+      usageStartIndex: this.telemetryTracker.getInvocationCount('CODER')
+    };
+  }
+
+  private recordCoderInvocation(
+    start: CoderInvocationStart,
+    outcome: CoderInvocationV5['outcome'],
+    error?: ExecutionFailure
+  ): void {
+    const usage = this.telemetryTracker.getInvocationUsage(
+      'CODER',
+      start.usageStartIndex
+    );
+    const invocation: CoderInvocationV5 = {
+      invocationId: start.invocationId,
+      semanticIterationTarget: start.semanticIterationTarget,
+      attempt: start.attempt,
+      invocationObserved:
+        this.telemetryTracker.getInvocationCount('CODER') >
+        start.usageStartIndex,
+      outcome,
+      usage,
+      ...(error !== undefined ? { error } : {})
+    };
+    if (
+      outcome === 'CANDIDATE_EXTRACTED' &&
+      !invocation.invocationObserved
+    ) {
+      this.addMaterializationBlocker(
+        'Coder returned an extracted candidate without an observed model invocation.'
+      );
+    }
+    this.coderInvocations.push(invocation);
+
+    if (outcome === 'MODEL_FAILURE' || outcome === 'EXTRACTION_FAILURE') {
+      if (start.technicalAttempt !== this.technicalAttempts.length + 1) {
+        this.addMaterializationBlocker(
+          'Coder technical attempts are not contiguous in runtime order.'
+        );
+      }
+      this.technicalAttempts.push({
+        technicalAttempt: start.technicalAttempt,
+        semanticIterationTarget: start.semanticIterationTarget,
+        coderInvocationId: start.invocationId,
+        outcome,
+        candidateOrdinal: null,
+        ...(error !== undefined ? { error } : {})
+      });
+    }
+  }
+
+  private recordRejectedCandidate(
+    start: CoderInvocationStart,
+    candidate: ApplicablePatchGeneration
+  ): void {
+    const candidateOrdinal = this.runtimeCandidates.length + 1;
+    const reason = candidate.applicability.summary;
+    const failure = this.toFailure(
+      'PATCH_VALIDATION',
+      'PATCH_NOT_APPLICABLE',
+      reason,
+      true,
+      start.semanticIterationTarget,
+      'APPLICABILITY'
+    );
+    this.runtimeCandidates.push({
+      candidateOrdinal,
+      semanticIterationTarget: start.semanticIterationTarget,
+      coderInvocationId: start.invocationId,
+      technicalAttempt: start.technicalAttempt,
+      applicability: {
+        status: 'FAIL',
+        reason
+      },
+      provenanceIndex: candidate.provenanceIndex
+    });
+    this.technicalAttempts.push({
+      technicalAttempt: start.technicalAttempt,
+      semanticIterationTarget: start.semanticIterationTarget,
+      coderInvocationId: start.invocationId,
+      outcome: 'CANDIDATE_REJECTED',
+      candidateOrdinal,
+      error: failure
+    });
+  }
+
+  private recordApplicableCandidate(
+    candidate: ApplicablePatchGeneration
+  ): number {
+    const candidateOrdinal = this.runtimeCandidates.length + 1;
+    this.runtimeCandidates.push({
+      candidateOrdinal,
+      semanticIterationTarget: candidate.semanticIterationTarget,
+      coderInvocationId: candidate.coderInvocationId,
+      technicalAttempt: candidate.technicalAttempt,
+      applicability: {
+        status: 'PASS',
+        reason: null
+      },
+      provenanceIndex: candidate.provenanceIndex
+    });
+    return candidateOrdinal;
+  }
+
+  private recordUnappliedCandidateRejection(
+    candidate: ApplicablePatchGeneration,
+    error: ExecutionFailure,
+    rejection?: TechnicalAttemptV5['rejection']
+  ): void {
+    const candidateOrdinal = this.recordApplicableCandidate(candidate);
+    this.technicalAttempts.push({
+      technicalAttempt: candidate.technicalAttempt,
+      semanticIterationTarget: candidate.semanticIterationTarget,
+      coderInvocationId: candidate.coderInvocationId,
+      outcome: 'CANDIDATE_REJECTED',
+      candidateOrdinal,
+      error,
+      ...(rejection === undefined ? {} : { rejection })
+    });
+  }
+
+  private recordSemanticIteration(
+    semanticIterationTarget: number,
+    candidateOrdinal: number,
+    oracleResults: readonly OracleResult[],
+    decision: OracleDecision
+  ): void {
+    const oracleObservations = oracleResults.map((result) =>
+      this.toOracleObservation(result)
+    );
+    let previousBlockingOracle: OracleName | null = null;
+    for (const result of oracleResults) {
+      if (
+        result.status === 'BLOCKED' &&
+        result.blockedBy !== previousBlockingOracle
+      ) {
+        this.addMaterializationBlocker(
+          `BLOCKED ${result.oracle} is attributed to ${result.blockedBy ?? 'no oracle'}, not the first prior BUILD_SYNTAX FAIL or required EXECUTION_ERROR.`
+        );
+      }
+      if (
+        previousBlockingOracle === null &&
+        result.required &&
+        (
+          (
+            result.oracle === 'BUILD_SYNTAX' &&
+            result.status === 'FAIL'
+          ) ||
+          result.status === 'EXECUTION_ERROR'
+        )
+      ) {
+        previousBlockingOracle = result.oracle;
+      }
+    }
+    const v5Decision: OracleDecisionV5 = {
+      valid: !decision.hasInvariantViolation,
+      converged: decision.converged,
+      shouldRefine: decision.shouldRefine,
+      hasExecutionError: decision.hasExecutionError,
+      hasRequiredUnavailable: decision.hasRequiredUnavailable,
+      hasInvariantViolation: decision.hasInvariantViolation,
+      hasBlockedResults: decision.hasBlockedResults,
+      missingRequiredOracles: decision.missingRequiredOracles,
+      duplicateOracles: decision.duplicateOracles,
+      requirementMismatches: decision.requirementMismatches,
+      requiredFailureOracles: this.uniqueOracleNames(
+        decision.failedResults
+      ),
+      requiredExecutionErrorOracles: this.uniqueOracleNames(
+        decision.executionErrors
+      ),
+      requiredUnavailableOracles: this.uniqueOracleNames(
+        decision.requiredUnavailable
+      ),
+      blockedOracles: this.uniqueOracleNames(
+        decision.blockedResults
+      )
+    };
+    const candidate = this.runtimeCandidates.find(
+      (entry) => entry.candidateOrdinal === candidateOrdinal
+    );
+    if (candidate === undefined) {
+      throw new Error(
+        `Candidate ${candidateOrdinal} non disponibile per l'iterazione semantica.`
+      );
+    }
+
+    const verifiedIteration = this.semanticIterations.filter(
+      (iteration) => iteration.decision.valid
+    ).length;
+    this.semanticIterations.push({
+      semanticIteration: this.semanticIterations.length + 1,
+      semanticIterationTarget,
+      candidateOrdinal,
+      oracleObservations,
+      decision: v5Decision,
+      verifiedIteration: decision.hasInvariantViolation
+        ? null
+        : verifiedIteration + 1
+    });
+
+    const executionError = decision.executionErrors[0];
+    this.technicalAttempts.push({
+      technicalAttempt: candidate.technicalAttempt,
+      semanticIterationTarget,
+      coderInvocationId: candidate.coderInvocationId,
+      outcome: decision.hasExecutionError
+        ? 'ORACLE_EXECUTION_ERROR'
+        : 'CANDIDATE_APPLIED',
+      candidateOrdinal,
+      ...(decision.hasExecutionError && executionError !== undefined
+        ? {
+          error: this.toFailure(
+            'EVALUATION',
+            'ORACLE_EXECUTION_FAILURE',
+            executionError.summary,
+            false,
+            semanticIterationTarget,
+            executionError.oracle
+          )
+        }
+        : {})
+    });
+  }
+
+  private toOracleObservation(
+    result: OracleResult
+  ): OracleObservationV5 {
+    const unavailable =
+      result.status === 'NOT_AVAILABLE' ||
+      result.status === 'BLOCKED';
+    return {
+      oracle: result.oracle,
+      required: result.required,
+      status: result.status,
+      executionObserved: !unavailable,
+      metricsObserved:
+        result.status === 'PASS' || result.status === 'FAIL',
+      durationMs: result.status === 'BLOCKED' ? 0 : result.durationMs,
+      evidence: unavailable ? null : result.evidence,
+      ...(result.oracle === 'BUILD_SYNTAX' && result.status !== 'BLOCKED'
+        ? {
+          buildEvidence: result.evidence.buildEvidence ?? {
+            version: 1 as const,
+            coverage: { status: 'NOT_AVAILABLE' as const }
+          }
+        }
+        : {}),
+      blockedBy: result.status === 'BLOCKED'
+        ? result.blockedBy ?? null
+        : null,
+      blockedReason: result.status === 'BLOCKED'
+        ? result.blockedReason ?? null
+        : null
+    };
+  }
+
+  private uniqueOracleNames(
+    results: readonly OracleResult[]
+  ): OracleName[] {
+    return results
+      .map((result) => result.oracle)
+      .filter((oracle, index, entries) => entries.indexOf(oracle) === index);
+  }
+
+  private addMaterializationBlocker(reason: string): void {
+    if (!this.materializationBlockers.includes(reason)) {
+      this.materializationBlockers.push(reason);
+    }
+  }
+
+  private recordReviewerInvocation(
+    invocationId: string,
+    semanticIteration: number,
+    usageStartIndex: number,
+    outcome: ReviewerInvocationV5['outcome'],
+    error?: ExecutionFailure
+  ): void {
+    if (
+      this.telemetryTracker.getInvocationCount('REVIEWER') ===
+      usageStartIndex
+    ) {
+      return;
+    }
+    const iteration = this.semanticIterations.find(
+      (record) => record.semanticIteration === semanticIteration
+    );
+    if (iteration === undefined) {
+      this.addMaterializationBlocker(
+        'Reviewer invocation has no recorded semantic iteration.'
+      );
+      return;
+    }
+    const invocation: ReviewerInvocationV5 = {
+      invocationId,
+      semanticIteration,
+      candidateOrdinal: iteration.candidateOrdinal,
+      usage: this.telemetryTracker.getInvocationUsage(
+        'REVIEWER',
+        usageStartIndex
+      ),
+      outcome,
+      ...(error !== undefined ? { error } : {})
+    };
+    this.reviewerInvocations.push(invocation);
+  }
 
   public async runBaseline(params: InitialContextParams): Promise<WorkbenchSessionState> {
     const transactionFailure = await this.initializeTransaction(1);
@@ -126,6 +631,8 @@ export class RefinementFSM {
     this.publishPhase(1, 'INSPECTION');
     let patchDiff = '';
     let coderFailure: ExecutionFailure | undefined;
+    const baselineCoderInvocation =
+      this.beginCoderInvocation(1, 1);
     const tCoderCpu = this.telemetryTracker.startCpuMeasurement();
 
     try {
@@ -134,6 +641,23 @@ export class RefinementFSM {
     } catch (error: unknown) {
       const coderCategory = this.classifyTypedCoderFailure(error);
       coderFailure = this.toFailure('INSPECTION', coderCategory ?? 'UNKNOWN_FAILURE', error, false, 1);
+      if (coderCategory === 'DIFF_EXTRACTION_FAILURE') {
+        this.recordCoderInvocation(
+          baselineCoderInvocation,
+          'EXTRACTION_FAILURE',
+          coderFailure
+        );
+      } else if (coderCategory === 'MODEL_GENERATION_FAILURE') {
+        this.recordCoderInvocation(
+          baselineCoderInvocation,
+          'MODEL_FAILURE',
+          coderFailure
+        );
+      } else {
+        this.addMaterializationBlocker(
+          'Baseline Coder failure has no StoredRunV5 invocation category.'
+        );
+      }
       console.warn('[Baseline] Coder failure:', coderFailure.message);
     } finally {
       this.telemetryTracker.recordOrchestrationCpu(tCoderCpu);
@@ -206,26 +730,63 @@ export class RefinementFSM {
           )
       });
     }
+    this.recordCoderInvocation(
+      baselineCoderInvocation,
+      'CANDIDATE_EXTRACTED'
+    );
 
     let patchHash = '';
     let applicability: OracleResult<'APPLICABILITY'> | undefined;
     let baselineBoundaryFailure: ExecutionFailure | undefined;
-
+    let baselineProvenanceIndex: number | undefined;
+    let baselineCandidate: ApplicablePatchGeneration | undefined;
     try {
-      patchHash = this.gitManager.computePatchHash(patchDiff);
-    } catch (error: unknown) {
-      baselineBoundaryFailure = this.toFailure('PATCH_VALIDATION', 'INFRASTRUCTURE_FAILURE', error, false, 1);
-    }
-
-    if (!baselineBoundaryFailure) {
-      const tApplicability = this.telemetryTracker.startCpuMeasurement();
-      try {
-        applicability = await this.gitManager.evaluateApplicability(patchDiff, patchScope, true);
-      } catch (error: unknown) {
-        baselineBoundaryFailure = this.toFailure('PATCH_VALIDATION', 'ORACLE_EXECUTION_FAILURE', error, false, 1, 'APPLICABILITY');
-      } finally {
-        this.telemetryTracker.recordOrchestrationCpu(tApplicability);
+      baselineCandidate = await this.evaluateTechnicalCandidate(
+        patchDiff,
+        patchScope,
+        baselineCoderInvocation
+      );
+      if (baselineCandidate.applicability.status === 'FAIL') {
+        this.recordRejectedCandidate(
+          baselineCoderInvocation,
+          baselineCandidate
+        );
+      } else if (baselineCandidate.applicability.status !== 'PASS' &&
+        baselineCandidate.applicability.status !== 'EXECUTION_ERROR') {
+        this.addMaterializationBlocker(
+          `Baseline applicability status ${baselineCandidate.applicability.status} has no candidate representation in StoredRunV5.`
+        );
       }
+      patchDiff = baselineCandidate.patchDiff;
+      patchHash = baselineCandidate.patchHash;
+      applicability = baselineCandidate.applicability;
+      baselineProvenanceIndex = baselineCandidate.provenanceIndex;
+    } catch (error: unknown) {
+      if (!(error instanceof TechnicalGateNormalizationError) &&
+          !(error instanceof TechnicalGateOracleError)) {
+        this.addMaterializationBlocker(
+          'Baseline technical-gate failure is not representable with a complete StoredRunV5 technical attempt.'
+        );
+      }
+      const hashFailure = error instanceof TechnicalGateHashError;
+      const oracleFailure = error instanceof TechnicalGateOracleError;
+      const invariantFailure = error instanceof VerificationInvariantError;
+      baselineBoundaryFailure = this.toFailure(
+        'PATCH_VALIDATION',
+        hashFailure
+          ? 'INFRASTRUCTURE_FAILURE'
+          : invariantFailure
+            ? 'ORACLE_INVARIANT_FAILURE'
+            : oracleFailure
+              ? 'ORACLE_EXECUTION_FAILURE'
+              : 'UNKNOWN_FAILURE',
+        hashFailure || oracleFailure
+          ? error.originalError
+          : error,
+        false,
+        1,
+        hashFailure ? undefined : 'APPLICABILITY'
+      );
     }
 
     if (baselineBoundaryFailure || applicability === undefined) {
@@ -322,10 +883,6 @@ export class RefinementFSM {
       );
     }
 
-    this.telemetryTracker.recordOracleDuration(
-      applicability.durationMs
-    );
-
     const applicabilityRequirementFailure =
       this.validateApplicabilityRequirement(
         applicability,
@@ -340,6 +897,7 @@ export class RefinementFSM {
 
     let baselineFailure: ExecutionFailure | undefined = applicabilityRequirementFailure ?? undefined;
     let applyMode: IterationRecord['applyMode'] = 'NOT_APPLICABLE';
+    let baselineCandidateOrdinal: number | undefined;
     let patchApplicationAttempted = false;
     let baselineRequiredUnavailable = false;
     let fullVerificationCompleted = false;
@@ -362,9 +920,21 @@ export class RefinementFSM {
 
           try {
             patchApplicationAttempted = true;
-            applyMode = await this.gitManager.applyPatch(patchDiff, patchScope, certifiedMode);
+            if (baselineCandidate === undefined) {
+              throw new Error('Candidate tecnica Baseline non disponibile per apply.');
+            }
+            applyMode = await this.applySelectedPatch(
+              baselineCandidate,
+              patchScope,
+              certifiedMode
+            );
+            baselineCandidateOrdinal =
+              this.recordApplicableCandidate(baselineCandidate);
           } catch (error: unknown) {
             baselineFailure = this.toFailure('PATCH_APPLICATION', 'PATCH_APPLICATION_FAILURE', error, false, 1, 'APPLICABILITY');
+            if (baselineCandidate !== undefined) {
+              this.recordUnappliedCandidateRejection(baselineCandidate, baselineFailure);
+            }
             verdict = {
               ...this.createEmptyVerdict('PatchApplyFailure', `Patch Application Failure: ${this.errorMessage(error)}`),
               oracleResults: [applicability]
@@ -391,6 +961,9 @@ export class RefinementFSM {
                 baselineFailure = this.toFailure('EVALUATION', 'ORACLE_EXECUTION_FAILURE', executionError?.summary ?? 'Un oracle non ha completato correttamente l’esecuzione.', false, 1, executionError?.oracle);
               }
             } catch (error: unknown) {
+              this.addMaterializationBlocker(
+                'Baseline applied candidate did not produce a complete OracleDecision.'
+              );
               baselineFailure = this.toFailure('EVALUATION', error instanceof VerificationInvariantError ? 'ORACLE_INVARIANT_FAILURE' : 'ORACLE_EXECUTION_FAILURE', error, false, 1);
             }
           }
@@ -406,6 +979,18 @@ export class RefinementFSM {
     }
 
     const decision = fullVerificationCompleted ? decideOracleResults(verdict.oracleResults, DEFAULT_ORACLE_PROFILE) : null;
+    if (
+      decision !== null &&
+      baselineCandidateOrdinal !== undefined &&
+      baselineCandidate !== undefined
+    ) {
+      this.recordSemanticIteration(
+        1,
+        baselineCandidateOrdinal,
+        verdict.oracleResults,
+        decision
+      );
+    }
 
     const terminalResolution =
       this.resolveTerminalResolution({
@@ -453,6 +1038,15 @@ export class RefinementFSM {
 
     const candidateVerified = verdict.verified === true;
     const autonomousRunSucceeded = candidateVerified && terminalResolution.status === 'CONVERGED';
+    if (autonomousRunSucceeded) {
+      if (baselineProvenanceIndex === undefined) {
+        throw new Error('Provenance della patch verificata Baseline non disponibile.');
+      }
+      this.updatePatchProvenance(
+        baselineProvenanceIndex,
+        { finalAutonomousVerifiedPatchHash: patchHash }
+      );
+    }
 
     const finalState: WorkbenchSessionState = {
       taskId: this.taskId,
@@ -506,7 +1100,11 @@ export class RefinementFSM {
     const iterations: IterationRecord[] = [];
     const cumulativeRemediations = new Map<string, CumulativeRemediation>();
     const seenApplicablePatchHashes = new Set<string>();
+    let finalProvenanceIndex: number | undefined;
+    let technicalAttemptsUsed = 0;
+    let lastSemanticDecision: OracleDecision | undefined;
     let terminalFailure: ExecutionFailure | undefined;
+    let lastCoderGenerationFailure: ExecutionFailure | undefined;
     let currentPayload: string = '';
     let initialPayloadFailure: ExecutionFailure | undefined;
     let terminalResolution: TerminalStateResolution | undefined;
@@ -535,6 +1133,20 @@ export class RefinementFSM {
     }
 
     for (let iteration = 1; iteration <= this.limits.maxIterations; iteration++) {
+      if (technicalAttemptsUsed >= this.limits.maxTechnicalAttempts) {
+        terminalFailure = lastCoderGenerationFailure;
+        terminalResolution = this.resolveTerminalResolution({
+          ...(terminalFailure !== undefined
+            ? { failure: terminalFailure }
+            : {}),
+          ...(lastSemanticDecision !== undefined
+            ? { decision: lastSemanticDecision }
+            : {}),
+          refinementBudgetExhausted: true
+        });
+        break;
+      }
+
       this.telemetryTracker.startIteration();
       this.publishPhase(iteration, 'INSPECTION');
 
@@ -542,17 +1154,55 @@ export class RefinementFSM {
       let generatedPatch: ApplicablePatchGeneration;
 
       try {
-        generatedPatch = await this.generateApplicablePatch(currentPayload, params, patchScope, iteration);
+        generatedPatch = await this.generateApplicablePatch(
+          currentPayload,
+          params,
+          patchScope,
+          iteration,
+          this.limits.maxTechnicalAttempts - technicalAttemptsUsed,
+          () => {
+            technicalAttemptsUsed++;
+            return this.beginCoderInvocation(
+              this.semanticIterations.length + 1,
+              technicalAttemptsUsed
+            );
+          }
+        );
       } catch (error: unknown) {
         if (!(error instanceof CoderPatchGenerationError)) {
+          if (!(error instanceof TechnicalGateNormalizationError) &&
+              !(error instanceof TechnicalGateOracleError)) {
+            this.addMaterializationBlocker(
+              'Technical candidate evaluation failed before a complete StoredRunV5 attempt could be recorded.'
+            );
+          }
           const isOracleInvariantFailure = error instanceof VerificationInvariantError;
+          const isGateHashFailure = error instanceof TechnicalGateHashError;
+          const isGateOracleFailure = error instanceof TechnicalGateOracleError;
+          const isGateNormalizationFailure = error instanceof TechnicalGateNormalizationError;
+          const isTechnicalGateFailure =
+            isGateHashFailure || isGateOracleFailure || isGateNormalizationFailure;
+          const failureCause =
+            isGateHashFailure || isGateOracleFailure || isGateNormalizationFailure
+              ? error.originalError
+              : error;
           terminalFailure = this.toFailure(
-            isOracleInvariantFailure ? 'PATCH_VALIDATION' : 'INSPECTION',
-            isOracleInvariantFailure ? 'ORACLE_INVARIANT_FAILURE' : 'UNKNOWN_FAILURE',
-            error,
+            isOracleInvariantFailure || isTechnicalGateFailure
+              ? 'PATCH_VALIDATION'
+              : 'INSPECTION',
+            isOracleInvariantFailure
+              ? 'ORACLE_INVARIANT_FAILURE'
+              : isGateHashFailure
+                ? 'INFRASTRUCTURE_FAILURE'
+                : isGateOracleFailure
+                  ? 'ORACLE_EXECUTION_FAILURE'
+                  : 'UNKNOWN_FAILURE',
+            failureCause,
             false,
             iteration,
-            isOracleInvariantFailure ? 'APPLICABILITY' : undefined
+            isOracleInvariantFailure || isGateOracleFailure
+              ? 'APPLICABILITY'
+              : undefined
           );
 
           terminalResolution = this.resolveTerminalResolution({
@@ -564,6 +1214,7 @@ export class RefinementFSM {
         }
         const generationError = error.message;
         iterationFailure = this.toFailure('INSPECTION', error.category, error, iteration < this.limits.maxIterations, iteration);
+        lastCoderGenerationFailure = iterationFailure;
         console.warn(`[Iteration ${iteration}] Patch generation failure:`, generationError);
 
         const failureDescriptor = error.category === 'DIFF_EXTRACTION_FAILURE' ? {
@@ -691,6 +1342,8 @@ export class RefinementFSM {
         applicability,
         technicalAttempts
       } = generatedPatch;
+      lastCoderGenerationFailure = undefined;
+      finalProvenanceIndex = generatedPatch.provenanceIndex;
 
       console.log(`[Iteration ${iteration}] Applicability completed after ${technicalAttempts} technical attempt(s).`);
       const applicabilityVerdict: VerificationVerdict = {
@@ -758,6 +1411,9 @@ export class RefinementFSM {
         break;
       }
       if (applicability.status === 'NOT_AVAILABLE') {
+        this.addMaterializationBlocker(
+          'Applicability returned NOT_AVAILABLE without a representable V5 technical attempt outcome.'
+        );
         iterations.push({
           iteration,
           patchDiff,
@@ -835,7 +1491,8 @@ export class RefinementFSM {
             failure:
               terminalFailure,
             refinementBudgetExhausted:
-              false
+              technicalAttemptsUsed >=
+              this.limits.maxTechnicalAttempts
           });
 
         break;
@@ -875,6 +1532,19 @@ export class RefinementFSM {
       if (flappingDetected && cumulativeRemediations.size > 0) {
         const repeatedPatchMessage = 'La patch applicabile generata è identica a una patch candidata già valutata e non dimostra di avere incorporato il feedback cumulativo.';
         iterationFailure = this.toFailure('REFINEMENT', 'REFINEMENT_STAGNATION', repeatedPatchMessage, iteration < this.limits.maxIterations, iteration);
+        const previousCandidate = this.runtimeCandidates.find((candidate) =>
+          this.patchProvenances[candidate.provenanceIndex]?.appliedPatchHash === patchHash
+        );
+        if (previousCandidate === undefined) {
+          throw new Error('Flapping osservato senza il candidato precedente applicato.');
+        }
+        this.updatePatchProvenance(generatedPatch.provenanceIndex, {
+          applyMode: certifiedApplyMode
+        });
+        this.recordUnappliedCandidateRejection(generatedPatch, iterationFailure, {
+          stage: 'PRE_APPLY_POLICY',
+          previousCandidateOrdinal: previousCandidate.candidateOrdinal
+        });
         const failureVerdict:
           VerificationVerdict = {
           ...this.createEmptyVerdict(
@@ -960,9 +1630,14 @@ export class RefinementFSM {
       let applyMode: IterationRecord['applyMode'] = 'NOT_APPLICABLE';
       const tApply = this.telemetryTracker.startCpuMeasurement();
       try {
-        applyMode = await this.gitManager.applyPatch(patchDiff, patchScope, certifiedApplyMode);
+        applyMode = await this.applySelectedPatch(
+          generatedPatch,
+          patchScope,
+          certifiedApplyMode
+        );
       } catch (error: unknown) {
         iterationFailure = this.toFailure('PATCH_APPLICATION', 'PATCH_APPLICATION_FAILURE', error, false, iteration, 'APPLICABILITY');
+        this.recordUnappliedCandidateRejection(generatedPatch, iterationFailure);
       } finally {
         this.telemetryTracker.recordOrchestrationCpu(tApply);
       }
@@ -1004,6 +1679,9 @@ export class RefinementFSM {
         break;
       }
 
+      const candidateOrdinal =
+        this.recordApplicableCandidate(generatedPatch);
+
       this.publishPhase(iteration, 'EVALUATION');
       let verdict: VerificationVerdict;
       let decision: OracleDecision;
@@ -1012,7 +1690,17 @@ export class RefinementFSM {
         const evaluated = this.createVerificationVerdict(applicability, evaluation);
         verdict = evaluated.verdict;
         decision = evaluated.decision;
+        lastSemanticDecision = decision;
+        this.recordSemanticIteration(
+          generatedPatch.semanticIterationTarget,
+          candidateOrdinal,
+          verdict.oracleResults,
+          decision
+        );
       } catch (error: unknown) {
+        this.addMaterializationBlocker(
+          'Applied candidate evaluation failed before a complete StoredRunV5 OracleDecision was recorded.'
+        );
         iterationFailure = this.toFailure('EVALUATION', error instanceof VerificationInvariantError ? 'ORACLE_INVARIANT_FAILURE' : 'ORACLE_EXECUTION_FAILURE', error, false, iteration);
         const failureVerdict: VerificationVerdict = {
           ...this.createEmptyVerdict('OracleExecutionFailure', `Oracle Execution Failure: ${this.errorMessage(error)}`),
@@ -1214,6 +1902,9 @@ export class RefinementFSM {
       if (decision.shouldRefine && iteration < this.limits.maxIterations) {
         this.publishPhase(iteration, 'REFINEMENT');
         const tReviewerCpu = this.telemetryTracker.startCpuMeasurement();
+        const reviewerInvocationId = randomUUID();
+        const reviewerUsageStart =
+          this.telemetryTracker.getInvocationCount('REVIEWER');
         let reviewResult: Awaited<ReturnType<ReviewerAgent['review']>> | undefined;
         let reviewerFailure: ExecutionFailure | undefined;
 
@@ -1284,6 +1975,13 @@ export class RefinementFSM {
               false,
               iteration
             );
+          this.recordReviewerInvocation(
+            reviewerInvocationId,
+            this.semanticIterations.length,
+            reviewerUsageStart,
+            'REVIEW_FAILURE',
+            effectiveReviewerFailure
+          );
 
           iterationFailure = effectiveReviewerFailure;
           terminalFailure = effectiveReviewerFailure;
@@ -1319,6 +2017,29 @@ export class RefinementFSM {
           });
 
           break;
+        }
+
+        if (reviewResult.reviewerMode === 'DETERMINISTIC_FALLBACK') {
+          this.recordReviewerInvocation(
+            reviewerInvocationId,
+            this.semanticIterations.length,
+            reviewerUsageStart,
+            'REVIEW_FAILURE',
+            this.toFailure(
+              'REVIEW',
+              'REVIEWER_FAILURE',
+              reviewResult.fallbackReason ?? 'Reviewer fallback without reason.',
+              false,
+              iteration
+            )
+          );
+        } else {
+          this.recordReviewerInvocation(
+            reviewerInvocationId,
+            this.semanticIterations.length,
+            reviewerUsageStart,
+            'REVIEW_COMPLETED'
+          );
         }
 
         const {
@@ -1424,6 +2145,19 @@ export class RefinementFSM {
     const resolvedTerminalState = terminalResolution ?? this.resolveTerminalResolution({});
     const candidateVerified = iterations.at(-1)?.verification.verified === true;
     const autonomousRunSucceeded = candidateVerified && resolvedTerminalState.status === 'CONVERGED';
+    if (autonomousRunSucceeded) {
+      if (finalProvenanceIndex === undefined) {
+        throw new Error('Provenance della patch verificata multi-agent non disponibile.');
+      }
+      const verifiedPatchHash = this.patchProvenances[finalProvenanceIndex]?.appliedPatchHash;
+      if (verifiedPatchHash === null || verifiedPatchHash === undefined) {
+        throw new Error('Hash della patch applicata verificata multi-agent non disponibile.');
+      }
+      this.updatePatchProvenance(
+        finalProvenanceIndex,
+        { finalAutonomousVerifiedPatchHash: verifiedPatchHash }
+      );
+    }
 
     const state: WorkbenchSessionState = {
       taskId: this.taskId,
@@ -1529,6 +2263,10 @@ export class RefinementFSM {
 
     try {
       buildSyntax = await this.buildSyntaxOracle.evaluate({
+        requiredFiles: [...new Set([
+          ...params.targetFiles,
+          ...parseFileDiffs(patchDiff).map((file) => file.file)
+        ])],
         ...(params.buildOracleConfig !== undefined
           ? {
             config: params.buildOracleConfig
@@ -1540,6 +2278,7 @@ export class RefinementFSM {
       this.telemetryTracker.recordOrchestrationCpu(tBuildCpu);
     }
 
+    this.unconfirmedCleanup ||= hasUnconfirmedCleanup(buildSyntax);
     assertBuildSyntaxResultInvariants(buildSyntax);
     this.telemetryTracker.recordOracleDuration(buildSyntax.durationMs);
 
@@ -1550,17 +2289,19 @@ export class RefinementFSM {
       buildSyntax.status === 'FAIL' ? 1 : 0
     );
 
-    if (buildSyntax.status === 'FAIL') {
+    if (
+      buildSyntax.status === 'FAIL' ||
+      buildSyntax.status === 'EXECUTION_ERROR'
+    ) {
       const blockedSemgrep:
         OracleResult<'SEMGREP'> = {
         oracle: 'SEMGREP',
         status: 'BLOCKED',
         required: true,
         durationMs: 0,
-        summary:
-          'Semgrep non eseguito perché ' +
-          'BUILD_SYNTAX ha rilevato un ' +
-          'candidato sintatticamente invalido.',
+        summary: buildSyntax.status === 'FAIL'
+          ? 'Semgrep non eseguito perché BUILD_SYNTAX ha rilevato un candidato sintatticamente invalido.'
+          : 'Semgrep non eseguito perché BUILD_SYNTAX ha restituito un errore di esecuzione.',
         blockedBy: 'BUILD_SYNTAX',
         blockedReason:
           buildSyntax.summary,
@@ -1570,55 +2311,14 @@ export class RefinementFSM {
         }
       };
 
-      const blockedFunctionalTest:
-        OracleResult<'FUNCTIONAL_TEST'> = {
-        oracle: 'FUNCTIONAL_TEST',
-        status: 'BLOCKED',
-        required: true,
-        durationMs: 0,
-        summary:
-          'Test funzionali non eseguiti ' +
-          'perché BUILD_SYNTAX ha rilevato ' +
-          'un candidato sintatticamente ' +
-          'invalido.',
-        blockedBy: 'BUILD_SYNTAX',
-        blockedReason:
+      const blockedFunctionalTest =
+        createBlockedFunctionalTestResult(
+          'BUILD_SYNTAX',
           buildSyntax.summary,
-        evidence: {
-          report: {
-            oracleStatus: 'BLOCKED',
-            command: null,
-            args: [],
-            cwd: null,
-            timeoutMs: null,
-            envAllowList: [],
-            oracleFilesExecuted: [],
-            implicitDiscoveryUsed: false,
-            expectedExitPolicy: null,
-            exitCode: null,
-            suitePassed: false,
-            timedOut: false,
-            oracleFailed: false,
-            totalTests: 0,
-            passedTests: 0,
-            failedTests: 0,
-            skippedTests: 0,
-            xfailedTests: 0,
-            xpassedTests: 0,
-            errorTests: 0,
-            passRate: 0,
-            durationMs: 0,
-            failureDetails: [],
-            stdout: '',
-            stderr: '',
-            rawStdout: '',
-            rawStderr: '',
-            stdoutTruncated: false,
-            stderrTruncated: false,
-            executionDurationMs: 0
-          }
-        }
-      };
+          buildSyntax.status === 'FAIL'
+            ? 'Test funzionali non eseguiti perché BUILD_SYNTAX ha rilevato un candidato sintatticamente invalido.'
+            : 'Test funzionali non eseguiti perché BUILD_SYNTAX ha restituito un errore di esecuzione.'
+        );
 
       return {
         oracleResults: [
@@ -1647,6 +2347,7 @@ export class RefinementFSM {
     } finally {
       this.telemetryTracker.recordOrchestrationCpu(tSemgrepCpu);
     }
+    this.unconfirmedCleanup ||= hasUnconfirmedCleanup(semgrep);
     assertSemgrepResultInvariants(semgrep);
     this.telemetryTracker.recordOracleDuration(semgrep.durationMs);
 
@@ -1656,6 +2357,26 @@ export class RefinementFSM {
       semgrep.status === 'FAIL',
       semgrep.evidence.findings.length
     );
+
+    if (semgrep.status === 'EXECUTION_ERROR') {
+      const blockedFunctionalTest =
+        createBlockedFunctionalTestResult(
+          'SEMGREP',
+          semgrep.summary,
+          'Test funzionali non eseguiti perché SEMGREP ha restituito un errore di esecuzione.'
+        );
+
+      return {
+        oracleResults: [
+          buildSyntax,
+          semgrep,
+          blockedFunctionalTest
+        ],
+        buildSyntax,
+        semgrep,
+        functionalTest: blockedFunctionalTest
+      };
+    }
 
     const tFunctionalCpu = this.telemetryTracker.startCpuMeasurement();
 
@@ -1673,6 +2394,7 @@ export class RefinementFSM {
     } finally {
       this.telemetryTracker.recordOrchestrationCpu(tFunctionalCpu);
     }
+    this.unconfirmedCleanup ||= hasUnconfirmedCleanup(functionalTest);
     assertFunctionalTestResultInvariants(functionalTest);
     this.telemetryTracker.recordOracleDuration(functionalTest.durationMs);
 
@@ -1697,90 +2419,427 @@ export class RefinementFSM {
     };
   }
 
-  private async generateApplicablePatch(semanticPayload: string, params: InitialContextParams, patchScope: PatchScope, semanticIteration: number): Promise<ApplicablePatchGeneration> {
-    let generationPayload = semanticPayload;
-    let lastPatchDiff = '';
-    let lastPatchHash = '';
-    let lastApplicability: OracleResult<'APPLICABILITY'> | undefined;
-    for (let technicalAttempt = 1; technicalAttempt <= this.limits.maxTechnicalAttempts; technicalAttempt++) {
-      const tCodeCpu = this.telemetryTracker.startCpuMeasurement();
+  private async evaluateApplicabilityWithProvenance(
+    patchDiff: string,
+    patchScope: PatchScope,
+    onStructureValidated?: (validation: PatchStructureValidation) => void
+  ): Promise<{
+    readonly result: OracleResult<'APPLICABILITY'>;
+    readonly structuralViolations:
+      PatchProvenanceV5['structuralViolations'];
+  }> {
+    const gitManagerWithStructure = this.gitManager as GitManager & {
+      evaluateApplicabilityWithStructure?: (
+        unifiedDiff: string,
+        scope: PatchScope,
+        required: boolean,
+        onValidated?: (validation: PatchStructureValidation) => void
+      ) => Promise<{
+        readonly result: OracleResult<'APPLICABILITY'>;
+        readonly structuralViolations:
+          PatchProvenanceV5['structuralViolations'];
+      }>;
+    };
+    if (gitManagerWithStructure.evaluateApplicabilityWithStructure) {
+      return gitManagerWithStructure.evaluateApplicabilityWithStructure(
+        patchDiff,
+        patchScope,
+        true,
+        onStructureValidated
+      );
+    }
+
+    const validation = validatePatchStructure(patchDiff);
+    onStructureValidated?.(validation);
+    const result = await this.gitManager.evaluateApplicability(
+      patchDiff,
+      patchScope,
+      true
+    );
+    return {
+      result,
+      structuralViolations: validation.violations
+    };
+  }
+
+  private createPatchProvenance(
+    rawPatch: string,
+    rawPatchHash: string,
+    structuralViolations: PatchProvenanceV5['structuralViolations'],
+    normalizedPatch: string | null,
+    normalizedPatchHash: string | null,
+    applyMode: PatchApplyMode,
+    normalization: PatchProvenanceV5['normalization'] =
+      normalizedPatch === null ? 'NONE' : 'SOURCE_GROUNDED_REPAIR'
+  ): PatchProvenanceV5 {
+    return Object.freeze({
+      rawPatch,
+      rawPatchHash,
+      normalizedPatch,
+      normalizedPatchHash,
+      normalization,
+      structuralViolations: Object.freeze([...structuralViolations]),
+      appliedPatch: null,
+      appliedPatchHash: null,
+      applyMode,
+      finalAutonomousVerifiedPatchHash: null,
+      humanOverride: null
+    });
+  }
+
+  private recordPatchProvenance(
+    provenance: PatchProvenanceV5
+  ): number {
+    this.patchProvenances.push(provenance);
+    return this.patchProvenances.length - 1;
+  }
+
+  private updatePatchProvenance(
+    index: number,
+    update: Partial<PatchProvenanceV5>
+  ): void {
+    const existing = this.patchProvenances[index];
+    if (existing === undefined) {
+      throw new Error(
+        `Patch provenance record ${index} non trovato.`
+      );
+    }
+    this.patchProvenances[index] = Object.freeze({
+      ...existing,
+      ...update,
+      structuralViolations: Object.freeze([
+        ...(update.structuralViolations ?? existing.structuralViolations)
+      ])
+    });
+  }
+
+  private getNormalizationKind(
+    violations: PatchProvenanceV5['structuralViolations']
+  ): PatchNormalizationKindV1 {
+    return violations.length > 0 &&
+      violations.every(
+        (violation) => violation.code === 'HUNK_COUNT_MISMATCH'
+      )
+      ? 'HUNK_COUNT_RECOUNT'
+      : 'SOURCE_GROUNDED_REPAIR';
+  }
+
+  private async evaluateTechnicalGate(
+    patch: string,
+    scope: PatchScope,
+    invocation: CoderInvocationStart,
+    provenanceIndex: number,
+    sequence: 1 | 2,
+    onValidated?: (validation: PatchStructureValidation) => void
+  ): Promise<Awaited<ReturnType<RefinementFSM['evaluateApplicabilityWithProvenance']>>> {
+    let structuralViolations: PatchProvenanceV5['structuralViolations'] = [];
+    const observation = {
+      evaluationId: randomUUID(),
+      technicalAttempt: invocation.technicalAttempt,
+      sequence,
+      representation: sequence === 1 ? 'RAW' as const : 'NORMALIZED' as const,
+      patchHash: this.gitManager.computePatchHash(patch)
+    };
+    const recordFailure = (failure: ExecutionFailure): void => {
+      this.technicalAttempts.push({
+        technicalAttempt: invocation.technicalAttempt,
+        semanticIterationTarget: invocation.semanticIterationTarget,
+        coderInvocationId: invocation.invocationId,
+        outcome: 'ORACLE_EXECUTION_ERROR',
+        candidateOrdinal: null,
+        error: failure
+      });
+      this.gateFailureProvenance.set(invocation.technicalAttempt, provenanceIndex);
+    };
+    let evaluated: Awaited<ReturnType<RefinementFSM['evaluateApplicabilityWithProvenance']>>;
+    try {
+      evaluated = await this.evaluateApplicabilityWithProvenance(
+        patch, scope, (validation) => {
+          structuralViolations = validation.violations;
+          this.updatePatchProvenance(provenanceIndex, { structuralViolations });
+          onValidated?.(validation);
+        }
+      );
+    } catch (error: unknown) {
+      const failure = this.toFailure(
+        'PATCH_VALIDATION', 'ORACLE_EXECUTION_FAILURE', error, false,
+        invocation.semanticIterationTarget, 'APPLICABILITY'
+      );
+      this.technicalGateObservations.push({
+        ...observation, structuralViolations, result: null, error: failure
+      });
+      recordFailure(failure);
+      throw error;
+    }
+    this.technicalGateObservations.push({
+      ...observation,
+      structuralViolations: evaluated.structuralViolations,
+      result: evaluated.result
+    });
+    if (evaluated.result.status === 'EXECUTION_ERROR') {
+      recordFailure(this.toFailure(
+        'PATCH_VALIDATION', 'ORACLE_EXECUTION_FAILURE', evaluated.result.summary,
+        false, invocation.semanticIterationTarget, 'APPLICABILITY'
+      ));
+    }
+    return evaluated;
+  }
+
+  private async evaluateTechnicalCandidate(
+    rawPatch: string,
+    patchScope: PatchScope,
+    invocation: CoderInvocationStart
+  ): Promise<ApplicablePatchGeneration> {
+    let rawPatchHash: string;
+    try {
+      rawPatchHash = this.gitManager.computePatchHash(rawPatch);
+    } catch (error: unknown) {
+      throw new TechnicalGateHashError(error);
+    }
+
+    let structuralViolations:
+      PatchProvenanceV5['structuralViolations'] = [];
+    const provenanceIndex = this.recordPatchProvenance(
+      this.createPatchProvenance(
+        rawPatch, rawPatchHash, [], null, null, 'NOT_APPLICABLE'
+      )
+    );
+    let applicability: OracleResult<'APPLICABILITY'>;
+    const tFirstApplicability = this.telemetryTracker.startCpuMeasurement();
+    try {
+      const evaluated = await this.evaluateTechnicalGate(
+        rawPatch,
+        patchScope,
+        invocation,
+        provenanceIndex,
+        1,
+        (validation) => {
+          structuralViolations = validation.violations;
+        }
+      );
+      applicability = evaluated.result;
+      structuralViolations = evaluated.structuralViolations;
+    } catch (error: unknown) {
+      throw new TechnicalGateOracleError(error);
+    } finally {
+      this.telemetryTracker.recordOrchestrationCpu(tFirstApplicability);
+    }
+    assertApplicabilityResultInvariants(applicability);
+    this.telemetryTracker.recordOracleDuration(applicability.durationMs);
+
+    let normalizedPatch: string | null = null;
+    let normalizedPatchHash: string | null = null;
+    let selectedPatch = rawPatch;
+    let selectedPatchHash = rawPatchHash;
+    this.updatePatchProvenance(provenanceIndex, {
+      structuralViolations,
+      applyMode: applicability.status === 'PASS'
+          ? applicability.evidence.applyMode
+          : 'NOT_APPLICABLE'
+    });
+
+    if (applicability.status === 'FAIL') {
+      const tNormalization = this.telemetryTracker.startCpuMeasurement();
       try {
-        lastPatchDiff = await this.coder.generatePatch(generationPayload, params.targetFiles, params.testFiles, params.category);
+        normalizedPatch = await this.gitManager.normalizeRejectedPatch(
+          rawPatch,
+          patchScope
+        );
+      } catch (error: unknown) {
+        this.recordRejectedCandidate(invocation, {
+          rawPatch,
+          rawPatchHash,
+          structuralViolations,
+          normalizedPatch: null,
+          normalizedPatchHash: null,
+          patchDiff: rawPatch,
+          patchHash: rawPatchHash,
+          applicability,
+          technicalAttempts: 1,
+          provenanceIndex,
+          coderInvocationId: invocation.invocationId,
+          technicalAttempt: invocation.technicalAttempt,
+          semanticIterationTarget: invocation.semanticIterationTarget
+        });
+        throw new TechnicalGateNormalizationError(error);
+      } finally {
+        this.telemetryTracker.recordOrchestrationCpu(tNormalization);
+      }
+      if (normalizedPatch !== null) {
+        try {
+          normalizedPatchHash = this.gitManager.computePatchHash(normalizedPatch);
+        } catch (error: unknown) {
+          throw new TechnicalGateHashError(error);
+        }
+        selectedPatch = normalizedPatch;
+        selectedPatchHash = normalizedPatchHash;
+        this.updatePatchProvenance(
+          provenanceIndex,
+          {
+            normalizedPatch,
+            normalizedPatchHash,
+            normalization: this.getNormalizationKind(structuralViolations)
+          }
+        );
+
+        const tNormalizedApplicability = this.telemetryTracker.startCpuMeasurement();
+        let normalizedEvaluation:
+          Awaited<ReturnType<RefinementFSM['evaluateApplicabilityWithProvenance']>>;
+        try {
+          normalizedEvaluation = await this.evaluateTechnicalGate(
+            normalizedPatch,
+            patchScope,
+            invocation,
+            provenanceIndex,
+            2
+          );
+        } catch (error: unknown) {
+          throw new TechnicalGateOracleError(error);
+        } finally {
+          this.telemetryTracker.recordOrchestrationCpu(tNormalizedApplicability);
+        }
+        applicability = normalizedEvaluation.result;
+        assertApplicabilityResultInvariants(applicability);
+        this.telemetryTracker.recordOracleDuration(applicability.durationMs);
+        structuralViolations = normalizedEvaluation.structuralViolations;
+        this.updatePatchProvenance(
+          provenanceIndex,
+          {
+            structuralViolations,
+            applyMode: applicability.status === 'PASS'
+              ? applicability.evidence.applyMode
+              : 'NOT_APPLICABLE'
+          }
+        );
+      }
+    }
+
+    return {
+      rawPatch,
+      rawPatchHash,
+      structuralViolations,
+      normalizedPatch,
+      normalizedPatchHash,
+      patchDiff: selectedPatch,
+      patchHash: selectedPatchHash,
+      applicability,
+      technicalAttempts: 1,
+      provenanceIndex,
+      coderInvocationId: invocation.invocationId,
+      technicalAttempt: invocation.technicalAttempt,
+      semanticIterationTarget: invocation.semanticIterationTarget
+    };
+  }
+
+  private async applySelectedPatch(
+    candidate: ApplicablePatchGeneration,
+    patchScope: PatchScope,
+    expectedMode: Exclude<PatchApplyMode, 'NOT_APPLICABLE'>
+  ): Promise<PatchApplyMode> {
+    try {
+      const applyMode = await this.gitManager.applyPatch(
+        candidate.patchDiff,
+        patchScope,
+        expectedMode
+      );
+      this.updatePatchProvenance(
+        candidate.provenanceIndex,
+        {
+          appliedPatch: candidate.patchDiff,
+          appliedPatchHash: this.gitManager.computePatchHash(candidate.patchDiff),
+          applyMode
+        }
+      );
+      return applyMode;
+    } catch (error: unknown) {
+      this.updatePatchProvenance(
+        candidate.provenanceIndex,
+        { applyMode: 'NOT_APPLICABLE' }
+      );
+      throw error;
+    }
+  }
+
+  private async generateApplicablePatch(
+    semanticPayload: string,
+    params: InitialContextParams,
+    patchScope: PatchScope,
+    semanticIteration: number,
+    remainingTechnicalAttempts: number,
+    onTechnicalAttempt: () => CoderInvocationStart
+  ): Promise<ApplicablePatchGeneration> {
+    let generationPayload = semanticPayload;
+    let lastCandidate: ApplicablePatchGeneration | undefined;
+    for (let technicalAttempt = 1; technicalAttempt <= remainingTechnicalAttempts; technicalAttempt++) {
+      const tCodeCpu = this.telemetryTracker.startCpuMeasurement();
+      const invocation = onTechnicalAttempt();
+      let rawPatch: string;
+      try {
+        rawPatch = await this.coder.generatePatch(generationPayload, params.targetFiles, params.testFiles, params.category);
       } catch (error: unknown) {
         const category = this.classifyTypedCoderFailure(error);
         if (category === null) {
+          this.addMaterializationBlocker(
+            'Coder invocation failed without a StoredRunV5 model/extraction failure category.'
+          );
           throw error;
         }
+        const failure = this.toFailure(
+          'INSPECTION',
+          category,
+          error,
+          false,
+          semanticIteration
+        );
+        this.recordCoderInvocation(
+          invocation,
+          category === 'DIFF_EXTRACTION_FAILURE'
+            ? 'EXTRACTION_FAILURE'
+            : 'MODEL_FAILURE',
+          failure
+        );
         throw new CoderPatchGenerationError(this.errorMessage(error), category);
       } finally {
         this.telemetryTracker.recordOrchestrationCpu(tCodeCpu);
       }
-      lastPatchHash = this.gitManager.computePatchHash(lastPatchDiff);
-      console.log(`[Iteration ${semanticIteration}, technical attempt ${technicalAttempt}] GENERATED PATCH:\n${lastPatchDiff}`);
-      const tApplicability = this.telemetryTracker.startCpuMeasurement();
-
+      this.recordCoderInvocation(
+        invocation,
+        'CANDIDATE_EXTRACTED'
+      );
+      console.log(`[Iteration ${semanticIteration}, technical attempt ${technicalAttempt}] GENERATED PATCH:\n${rawPatch}`);
       try {
-        lastApplicability = await this.gitManager.evaluateApplicability(lastPatchDiff, patchScope, true);
-      } finally {
-        this.telemetryTracker.recordOrchestrationCpu(tApplicability);
-      }
-      assertApplicabilityResultInvariants(lastApplicability);
-      this.telemetryTracker.recordOracleDuration(lastApplicability.durationMs);
-
-      if (lastApplicability.status === 'PASS' || lastApplicability.status === 'EXECUTION_ERROR' || lastApplicability.status === 'NOT_AVAILABLE') {
-        return {
-          patchDiff: lastPatchDiff,
-          patchHash: lastPatchHash,
-          applicability: lastApplicability,
-          technicalAttempts: technicalAttempt
-        };
-      }
-      const tNormalization = this.telemetryTracker.startCpuMeasurement();
-      let normalizedPatch: string | null;
-      try {
-        normalizedPatch = await this.gitManager.normalizeRejectedPatch(lastPatchDiff, patchScope);
-      } finally {
-        this.telemetryTracker.recordOrchestrationCpu(tNormalization);
-      }
-
-      if (normalizedPatch !== null) {
-        const normalizedPatchHash = this.gitManager.computePatchHash(normalizedPatch);
-        const tNormalizedApplicability = this.telemetryTracker.startCpuMeasurement();
-        let normalizedApplicability: OracleResult<'APPLICABILITY'>;
-        try {
-          normalizedApplicability = await this.gitManager.evaluateApplicability(normalizedPatch, patchScope, true);
-        } finally {
-          this.telemetryTracker.recordOrchestrationCpu(tNormalizedApplicability);
+        lastCandidate = await this.evaluateTechnicalCandidate(
+          rawPatch,
+          patchScope,
+          invocation
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof TechnicalGateNormalizationError) &&
+            !(error instanceof TechnicalGateOracleError)) {
+          this.addMaterializationBlocker(
+            'Applicability evaluation did not produce the CandidateV5 outcome required for this Coder invocation.'
+          );
         }
-        assertApplicabilityResultInvariants(normalizedApplicability);
-        this.telemetryTracker.recordOracleDuration(normalizedApplicability.durationMs);
-        console.info(`[Iteration ${semanticIteration}, technical attempt ${technicalAttempt}] Normalized patch applicability: ${normalizedApplicability.status}.`);
-        if (normalizedApplicability.status === 'PASS' || normalizedApplicability.status === 'EXECUTION_ERROR' || normalizedApplicability.status === 'NOT_AVAILABLE') {
-          return {
-            patchDiff: normalizedPatch,
-            patchHash: normalizedPatchHash,
-            applicability: normalizedApplicability,
-            technicalAttempts: technicalAttempt
-          };
-        }
-        lastPatchDiff = normalizedPatch;
-        lastPatchHash = normalizedPatchHash;
-        lastApplicability = normalizedApplicability;
+        throw error;
       }
-      if (technicalAttempt < this.limits.maxTechnicalAttempts) {
-        generationPayload = this.contextBuilder.buildTechnicalRetryPayload(semanticPayload, lastPatchDiff, lastApplicability.summary, technicalAttempt + 1);
-        console.warn(`[Iteration ${semanticIteration}] Applicability FAIL. Retry tecnico ${technicalAttempt + 1}/ ${this.limits.maxTechnicalAttempts}.`);
+      lastCandidate = {
+        ...lastCandidate,
+        technicalAttempts: technicalAttempt
+      };
+      console.info(`[Iteration ${semanticIteration}, technical attempt ${technicalAttempt}] Candidate applicability: ${lastCandidate.applicability.status}.`);
+      if (lastCandidate.applicability.status !== 'FAIL') {
+        return lastCandidate;
+      }
+      this.recordRejectedCandidate(invocation, lastCandidate);
+      if (technicalAttempt < remainingTechnicalAttempts) {
+        generationPayload = this.contextBuilder.buildTechnicalRetryPayload(semanticPayload, lastCandidate.patchDiff, lastCandidate.applicability.summary, technicalAttempt + 1);
+        console.warn(`[Iteration ${semanticIteration}] Applicability FAIL. Retry tecnico ${technicalAttempt + 1}/ ${remainingTechnicalAttempts}.`);
       }
     }
-    if (!lastApplicability) {
+    if (!lastCandidate) {
       throw new Error('La generazione della patch non ha prodotto un risultato di Applicability.');
     }
-    return {
-      patchDiff: lastPatchDiff,
-      patchHash: lastPatchHash,
-      applicability: lastApplicability,
-      technicalAttempts: this.limits.maxTechnicalAttempts
-    };
+    return lastCandidate;
   }
 
 
@@ -1967,7 +3026,9 @@ export class RefinementFSM {
 
   private async initializeTransaction(iteration: number): Promise<ExecutionFailure | null> {
     this.initialHead = undefined;
+    this.unconfirmedCleanup = false;
     this.rollbackResult = undefined;
+    this.patchProvenances = [];
     try {
       const initialHead = await this.gitManager.getHead();
       this.initialHead = initialHead;
@@ -1981,6 +3042,10 @@ export class RefinementFSM {
   }
 
   private async safeRollback(iteration?: number): Promise<ExecutionFailure | null> {
+    if (this.unconfirmedCleanup) {
+      this.rollbackResult = undefined;
+      return this.toFailure('ROLLBACK', 'INFRASTRUCTURE_FAILURE', rollbackNotAttempted, false, iteration);
+    }
     const tRollback = this.telemetryTracker.startCpuMeasurement();
     try {
       if (!this.initialHead) {

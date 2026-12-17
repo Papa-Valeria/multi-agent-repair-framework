@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import {
     InferenceTimeoutError,
     OpenAICompatibleClient,
@@ -5,7 +6,7 @@ import {
     type InferenceConfig
 } from '../src/inference/OpenAICompatibleClient.js';
 
-import type {
+import {
     TelemetryTracker
 } from '../src/telemetry/TelemetryTracker.js';
 
@@ -41,22 +42,7 @@ const MESSAGES:
     ];
 
 type RecordLLMUsage =
-    jest.Mock<
-        void,
-        [
-            role:
-            'CODER' | 'REVIEWER',
-
-            promptTokens:
-            number | null,
-
-            completionTokens:
-            number | null,
-
-            durationMs:
-            number
-        ]
-    >;
+    jest.SpiedFunction<TelemetryTracker['recordLLMUsage']>;
 
 interface TelemetryHarness {
     readonly tracker:
@@ -68,13 +54,8 @@ interface TelemetryHarness {
 
 const createTelemetryHarness =
     (): TelemetryHarness => {
-        const recordLLMUsage:
-            RecordLLMUsage =
-            jest.fn();
-
-        const tracker = {
-            recordLLMUsage
-        } as unknown as TelemetryTracker;
+        const tracker = new TelemetryTracker();
+        const recordLLMUsage = jest.spyOn(tracker, 'recordLLMUsage');
 
         return {
             tracker,
@@ -238,7 +219,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockResolvedValue(
                             createResponse({
                                 ok:
@@ -296,7 +277,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockResolvedValue(
                             createResponse({
                                 ok:
@@ -437,7 +418,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockResolvedValue(
                             createResponse({
                                 ok:
@@ -482,7 +463,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockRejectedValue(
                             new TypeError(
                                 'network unavailable'
@@ -519,7 +500,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockResolvedValue(
                             createResponse({
                                 ok:
@@ -564,7 +545,7 @@ describe(
                     createTelemetryHarness();
 
                 globalThis.fetch =
-                    jest.fn()
+                    jest.fn<typeof fetch>()
                         .mockResolvedValue(
                             createResponse({
                                 ok:

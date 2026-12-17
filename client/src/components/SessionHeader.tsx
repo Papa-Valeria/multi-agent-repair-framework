@@ -4,13 +4,14 @@ import type {
   LivePipelinePhase,
   PipelineFinalizationStatus
 } from '../types.js';
+import { autonomousLabel, formatBoolean } from '../utils/semanticDisplay.js';
 
 
 interface Props {
   readonly taskId: string;
   readonly autonomousStatus: AutonomousPipelineStatus | null;
   readonly finalizationStatus: PipelineFinalizationStatus;
-  readonly isHumanAugmented: boolean;
+  readonly isHumanAugmented: boolean | null;
   readonly targetFiles: readonly string[];
   readonly livePhase: LivePipelinePhase | null;
   readonly iterationsCount: number;
@@ -30,11 +31,11 @@ export const SessionHeader: React.FC<Props> = ({
   onSelectIteration
 }) => {
   const targetLabel = targetFiles.length > 0 ? targetFiles.join(', ') : 'Nessun target';
-  const phaseLabel = livePhase ?? 'IDLE';
+  const phaseLabel = livePhase ?? '\u2014';
   return (
     <header style={{
-      background: '#1f1f1f',
-      borderBottom: '1px solid #333',
+      background: 'var(--surface, #fff)',
+      borderBottom: '1px solid var(--border, #e2e8f0)',
       padding: '14px 24px',
       display: 'flex',
       flexDirection: 'column',
@@ -43,20 +44,20 @@ export const SessionHeader: React.FC<Props> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0, fontSize: '1.2rem', color: '#fff', fontWeight: 600 }}>
-              Task Session:{' '}<code style={{ color: '#9cdcfe' }}>{taskId || 'IDLE'}</code>
+            <h1 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text, #1e293b)', fontWeight: 600 }}>
+              Task Session:{' '}<code style={{ color: 'var(--accent, #2563eb)' }}>{taskId || 'IDLE'}</code>
             </h1>
             <StatusBadge
-              label={autonomousStatus ?? 'INATTIVO'}
+              label={autonomousLabel(autonomousStatus)}
               color={autonomousStatus === null ? '#007ACC' : autonomousStatusColor(autonomousStatus)}
             />
             <StatusBadge
-              label={finalizationStatus}
+              label={`Human finalization: ${finalizationStatus}`}
               color={finalizationStatusColor(finalizationStatus)}
             />
-            {isHumanAugmented && (
+            {isHumanAugmented !== false && (
               <StatusBadge
-                label="HUMAN-AUGMENTED"
+                label={`Human-Augmented: ${formatBoolean(isHumanAugmented, 'Unknown')}`}
                 color="#c586c0"
               />
             )}
@@ -67,7 +68,7 @@ export const SessionHeader: React.FC<Props> = ({
         </div>
         {iterationsCount > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: '6px' }}>Storico Tentativi:</span>
+            <span style={{ fontSize: '0.8rem', color: '#aaa', marginRight: '6px' }}>Storico semantico (non technical attempts):</span>
             {Array.from({ length: iterationsCount }, (_, i) => i + 1).map((iter) => (
               <button
                 key={iter}

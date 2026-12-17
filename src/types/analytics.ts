@@ -1,5 +1,7 @@
 import type {
   FunctionalTestOracleConfig,
+  OracleName,
+  OracleStatus,
   WorkbenchSessionState
 } from './domain.js';
 
@@ -9,6 +11,11 @@ import type {
 
 export type ExperimentMode = 'BASELINE' | 'MULTI_AGENT';
 export type ExperimentCategory = 'REPAIR' | 'CREATE';
+export const ANALYTICS_RUNTIMES = ['PYTHON_PYTEST', 'JAVA_JUNIT', 'UNKNOWN'] as const;
+export type AnalyticsRuntime = typeof ANALYTICS_RUNTIMES[number];
+export function isAnalyticsRuntime(value: unknown): value is AnalyticsRuntime {
+  return ANALYTICS_RUNTIMES.some((runtime) => runtime === value);
+}
 
 export interface ExperimentModelConfig {
   readonly baseUrl: string;
@@ -129,10 +136,10 @@ export type StoredRun =
   | StoredRunV4;
 
 export interface PatchGroundingCounts {
-  readonly hunks: number;
-  readonly ungroundedHunks: number;
-  readonly oldSideLines: number;
-  readonly ungroundedLines: number;
+  readonly hunks: number | null;
+  readonly ungroundedHunks: number | null;
+  readonly oldSideLines: number | null;
+  readonly ungroundedLines: number | null;
 }
 
 export interface RunQualityMetrics {
@@ -141,26 +148,26 @@ export interface RunQualityMetrics {
   readonly resolutionVerified: boolean;
   readonly testPassRatePct: number | null;
   readonly testCounts: {
-    readonly total: number;
-    readonly passed: number;
-    readonly failed: number;
-    readonly skipped: number;
-    readonly xfailed: number;
-    readonly xpassed: number;
-    readonly errors: number;
+    readonly total: number | null;
+    readonly passed: number | null;
+    readonly failed: number | null;
+    readonly skipped: number | null;
+    readonly xfailed: number | null;
+    readonly xpassed: number | null;
+    readonly errors: number | null;
   };
-  readonly totalTests: number;
-  readonly passedTests: number;
-  readonly failedTests: number;
-  readonly skippedTests: number;
-  readonly xfailedTests: number;
-  readonly xpassedTests: number;
-  readonly errorTests: number;
-  readonly residualSastCount: number;
-  readonly sastErrors: number;
-  readonly sastWarnings: number;
-  readonly allPatchesApplicable: boolean;
-  readonly fuzzyFallbackUsed: boolean;
+  readonly totalTests: number | null;
+  readonly passedTests: number | null;
+  readonly failedTests: number | null;
+  readonly skippedTests: number | null;
+  readonly xfailedTests: number | null;
+  readonly xpassedTests: number | null;
+  readonly errorTests: number | null;
+  readonly residualSastCount: number | null;
+  readonly sastErrors: number | null;
+  readonly sastWarnings: number | null;
+  readonly allPatchesApplicable: boolean | null;
+  readonly fuzzyFallbackUsed: boolean | null;
   readonly processPatchGrounding: PatchGroundingCounts;
   readonly processUngroundedOldSideLineRatePct: number | null;
   readonly processUngroundedHunkRatePct: number | null;
@@ -182,7 +189,7 @@ export interface RunQualityMetrics {
   readonly reviewerCompletionTokens: number | null;
   readonly reviewerTokenUsageAvailable: boolean;
   readonly totalTokens: number | null;
-  readonly inferenceDurationMs: number;
+  readonly inferenceDurationMs: number | null;
   readonly oracleDurationMs: number | null;
   readonly oracleDurationComparable: boolean;
 }
@@ -193,6 +200,9 @@ export interface RunComparability {
 }
 
 export interface RunSummary {
+  readonly schemaVersion?: 1 | 2 | 3 | 4 | 5;
+  readonly runtime?: AnalyticsRuntime;
+  readonly analytics?: AnalyticsRunView;
   readonly metadata: ExperimentMetadata;
   readonly fixtureId: string | null;
   readonly comparability: RunComparability;
@@ -200,6 +210,7 @@ export interface RunSummary {
 }
 
 export interface ModeAggregateMetrics {
+  readonly analytics?: AnalyticsAggregate;
   readonly runCount: number;
   readonly resolvedCount: number;
   readonly rawConvergenceNumerator: number;
@@ -237,7 +248,16 @@ export interface PairedTaskMetrics {
 }
 
 export interface AggregatedMetricsReport {
-  readonly generatedAt: string;
+  readonly authoritativePairing?: import('../analytics/PairedAnalytics.js').AuthoritativePairingReport;
+  readonly legacyPairingKind?: 'LEGACY_HEURISTIC';
+  readonly generatedAt: string | null;
+  readonly analytics?: AnalyticsAggregate;
+  readonly comparison?: {
+    readonly kind: 'UNPAIRED';
+    // Frozen unpaired-response compatibility marker; authoritativePairing is a separate view.
+    readonly v5Pairing: 'DEFERRED_PHASE_13';
+    readonly modes: Readonly<Record<ExperimentMode, AnalyticsAggregate>>;
+  };
   readonly totalRuns: number;
   readonly modes: Readonly<Record<ExperimentMode, ModeAggregateMetrics>>;
   readonly autonomousRecoveryRatePct: number | null;
@@ -259,4 +279,70 @@ export interface RunHistoryFilters {
   readonly mode?: ExperimentMode;
   readonly category?: ExperimentCategory;
   readonly modelName?: string;
+  readonly runtime?: AnalyticsRuntime;
+}
+
+export type AnalyticsExclusion = 'UNAVAILABLE' | 'NOT_COMPARABLE' | 'LEGACY_UNKNOWN' | 'INVALID_FOR_METRIC' | 'NOT_ELIGIBLE';
+export type AnalyticsNumericMetric =
+  | 'tokens' | 'successfulTokens' | 'verifiedTokens' | 'promptTokens' | 'completionTokens' | 'coderTokens' | 'reviewerTokens'
+  | 'inferenceDurationMs' | 'coderInferenceDurationMs' | 'reviewerInferenceDurationMs'
+  | 'oracleDurationMs' | 'totalDurationMs' | 'orchestrationOverheadMs'
+  | 'semanticIterations' | 'technicalAttempts' | 'coderInvocations' | 'reviewerInvocations'
+  | 'candidates' | 'appliedCandidates' | 'residualSastCount'
+  | 'processAddedLines' | 'processDeletedLines' | 'finalAddedLines' | 'finalDeletedLines'
+  | 'processCodeChurnLines' | 'finalCodeChurnLines';
+
+export interface AnalyticsMetric {
+  readonly population: number;
+  readonly included: number;
+  readonly excluded: number;
+  readonly numerator: number;
+  readonly denominator: number;
+  readonly value: number | null;
+  readonly exclusions: Readonly<Record<AnalyticsExclusion, number>>;
+}
+
+export interface AnalyticsOracleObservation {
+  readonly oracle: OracleName;
+  readonly status: OracleStatus;
+}
+
+export interface AnalyticsRunView {
+  readonly comparability: 'COMPARABLE' | 'NOT_COMPARABLE' | 'UNKNOWN';
+  readonly autonomousSuccess: boolean | null;
+  readonly humanAugmented: boolean | null;
+  readonly failureCategory: string | null;
+  readonly terminationReason: string | null;
+  readonly metrics: Readonly<Record<AnalyticsNumericMetric, number | null>>;
+  readonly oracles: readonly AnalyticsOracleObservation[];
+  readonly buildCoverage: readonly ('UNAVAILABLE' | 'COMPLETE' | 'INCOMPLETE')[];
+  readonly tokenObservations: Readonly<Record<'CODER' | 'REVIEWER', {
+    readonly observedInvocations: number | null;
+    readonly unavailableInvocations: number | null;
+  }>>;
+}
+
+export interface AnalyticsAggregate {
+  readonly totalRuns: number;
+  readonly eligibleRuns: number;
+  readonly autonomousSuccessCount: number;
+  readonly autonomousFailureCount: number;
+  readonly humanAugmentedCount: number;
+  readonly autonomousFailureNotFinalizedCount: number;
+  readonly autonomousFailureHumanAugmentedCount: number;
+  readonly finalizationRejectedCount: number;
+  readonly comparableCount: number;
+  readonly notComparableCount: number;
+  readonly unknownComparabilityCount: number;
+  readonly autonomousSuccess: AnalyticsMetric;
+  readonly humanAugmented: AnalyticsMetric;
+  readonly approvedHumanAugmented: AnalyticsMetric;
+  readonly metrics: Readonly<Record<AnalyticsNumericMetric, AnalyticsMetric>>;
+  readonly grounding: Readonly<Record<'processLines' | 'processHunks' | 'finalLines' | 'finalHunks', AnalyticsMetric>>;
+  readonly oracles: Readonly<Record<OracleName, {
+    readonly states: Readonly<Record<OracleStatus, number>>;
+    readonly passRate: AnalyticsMetric;
+  }>>;
+  readonly buildCoverage: Readonly<Record<'UNAVAILABLE' | 'COMPLETE' | 'INCOMPLETE', number>>;
+  readonly failureBreakdown: Readonly<Record<string, number>>;
 }

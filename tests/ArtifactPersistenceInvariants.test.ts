@@ -9,9 +9,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+import { DEFAULT_PROMPT_PROFILE } from '../src/inference/PromptProfile.js';
 
 import {
     ArtifactPersistenceInvariantError
@@ -23,7 +21,7 @@ import {
 
 import type {
     ExperimentModelConfig,
-    ExperimentProfile
+    ExperimentProfileV3
 } from '../src/types/analytics.js';
 
 import type {
@@ -33,18 +31,23 @@ import type {
 import {
     DEFAULT_ORACLE_PROFILE
 } from '../src/verification/OracleDecision.js';
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
 
 const createExperimentProfile = (
     taskId: string,
+    issueSpec: string,
     modelConfig: ExperimentModelConfig,
     maxIterations: number,
     maxTechnicalAttempts: number
-): ExperimentProfile => ({
+): ExperimentProfileV3 => ({
     oracleProfileId:
         DEFAULT_ORACLE_PROFILE.id,
 
     promptProfileId:
-        ContextBuilder.PROMPT_PROFILE_ID,
+        DEFAULT_PROMPT_PROFILE.id,
+
+    semgrepProfileId:
+        DEFAULT_SEMGREP_PROFILE.id,
 
     buildOracleConfig: {
         command:
@@ -153,6 +156,9 @@ const createExperimentProfile = (
 
         category:
             'REPAIR',
+
+        issueSpec:
+            issueSpec,
 
         targetFiles: [
             'src/target.py'
@@ -307,6 +313,9 @@ describe(
                             oracleDurationMs:
                                 0,
 
+                            oracleDurationAvailable:
+                                true,
+
                             orchestrationOverheadMs:
                                 0,
 
@@ -371,13 +380,14 @@ describe(
                 const experimentProfile =
                     createExperimentProfile(
                         invalidSession.taskId,
+                        invalidSession.issueSpec,
                         modelConfig,
                         invalidSession.maxIterations,
                         2
                     );
 
                 const persistence =
-                    storage.saveRun(
+                    storage.saveLegacyRun(
                         invalidSession,
                         'MULTI_AGENT',
                         modelConfig,
@@ -386,6 +396,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     );
 
@@ -507,6 +521,9 @@ describe(
                             oracleDurationMs:
                                 0,
 
+                            oracleDurationAvailable:
+                                true,
+
                             orchestrationOverheadMs:
                                 1,
 
@@ -571,13 +588,14 @@ describe(
                 const experimentProfile =
                     createExperimentProfile(
                         invalidSession.taskId,
+                        invalidSession.issueSpec,
                         modelConfig,
                         invalidSession.maxIterations,
                         2
                     );
 
                 await expect(
-                    storage.saveRun(
+                    storage.saveLegacyRun(
                         invalidSession,
                         'BASELINE',
                         modelConfig,
@@ -586,6 +604,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     )
                 ).rejects.toBeInstanceOf(

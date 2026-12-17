@@ -27,8 +27,7 @@ describe('ProcessRunner deterministic timeout', () => {
     const result = await ProcessRunner.execute(
       process.execPath,
       ['-e', "process.stdout.write('partial-out\\n'); process.stderr.write('partial-err\\n'); setInterval(() => {}, 1000);"],
-      process.cwd(),
-      300
+      { cwd: process.cwd(), timeoutMs: 300, envAllowList: [] }
     );
 
     expect(result.timedOut).toBe(true);
@@ -52,8 +51,7 @@ describe('ProcessRunner deterministic timeout', () => {
       const result = await ProcessRunner.execute(
         process.execPath,
         ['-e', childScript],
-        temporaryDirectory,
-        500
+        { cwd: temporaryDirectory, timeoutMs: 500, envAllowList: [] }
       );
       const descendantPid = Number(await readFile(pidFile, 'utf8'));
 

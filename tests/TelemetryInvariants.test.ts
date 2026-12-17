@@ -59,6 +59,7 @@ const createTelemetry = (
         tokenUsageAvailable: true,
         inferenceDurationMs: 0,
         oracleDurationMs: 0,
+        oracleDurationAvailable: true,
         orchestrationOverheadMs: 0,
         totalDurationMs: 0,
         agentUsage: createAgentUsageRecord(

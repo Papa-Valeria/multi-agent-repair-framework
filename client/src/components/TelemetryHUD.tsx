@@ -1,123 +1,40 @@
 import React from 'react';
 import type { ComputationalTelemetry } from '../types.js';
+import type { RunSummary } from '../../../src/types/analytics.js';
+import { formatDuration, formatNumber, formatTokens } from '../utils/semanticDisplay.js';
 
 interface Props {
   readonly telemetry: ComputationalTelemetry;
   readonly overallTelemetry?: ComputationalTelemetry | undefined;
+  readonly summary?: RunSummary | undefined;
   readonly currentIteration: number;
   readonly maxIterations: number;
 }
 
-export const TelemetryHUD: React.FC<Props> = ({ telemetry, overallTelemetry, currentIteration, maxIterations }) => {
-
-  const hasObservedTokenUsage = telemetry.tokenUsageAvailable && telemetry.promptTokens !== null && telemetry.completionTokens !== null;
-  const totalTokens = hasObservedTokenUsage ? telemetry.promptTokens + telemetry.completionTokens : null;
-  const hasObservedOracleDuration = telemetry.oracleDurationAvailable && telemetry.oracleDurationMs !== null;
-  const displayedTelemetry = overallTelemetry ?? telemetry;
-
-
-  return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
-      gap: '12px',
-      background: '#252526',
-      padding: '12px 18px',
-      borderRadius: '4px',
-      border: '1px solid #333'
-    }}>
-      <div>
-        <span style={{ fontSize: '0.75rem', color: '#888', display: 'block' }}>Ciclo di Raffinamento</span>
-        <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>
-          {currentIteration} <span style={{ fontSize: '0.85rem', color: '#888' }}>/ {maxIterations}</span>
-        </div>
-      </div>
-
-      <div>
-        <span style={{ fontSize: '0.75rem', color: '#888', display: 'block' }}>Token Footprint</span>
-        {hasObservedTokenUsage && totalTokens !== null ? (
-          <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>
-            {totalTokens}{' '}
-            <span style={{ fontSize: '0.75rem', color: '#888' }}>
-              ({telemetry.promptTokens} in / {telemetry.completionTokens} out)
-            </span>
-          </div>
-        ) : (
-          <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#aaa' }}>
-            n/d{' '}
-            <span style={{ fontSize: '0.75rem', color: '#888' }}>(token usage non disponibile)</span>
-          </div>
-        )}
-      </div>
-
-      <div>
-        <span style={{ fontSize: '0.75rem', color: '#888', display: 'block' }}>Latenza Inferenza LLM</span>
-        <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>
-          {(telemetry.inferenceDurationMs / 1000).toFixed(2)}{' '}
-          <span style={{ fontSize: '0.75rem', color: '#888' }}>sec</span>
-        </div>
-      </div>
-
-      <div>
-        <span
-          style={{
-            fontSize: '0.75rem',
-            color: '#888',
-            display: 'block'
-          }}
-        >
-          Oracle duration
-        </span>
-
-        {hasObservedOracleDuration ? (
-          <div
-            style={{
-              fontSize: '1.2rem',
-              fontWeight: 600,
-              color: '#fff'
-            }}
-          >
-            {telemetry.oracleDurationMs.toFixed(1)}{' '}
-            <span
-              style={{
-                fontSize: '0.75rem',
-                color: '#888'
-              }}
-            >
-              ms
-            </span>
-          </div>
-        ) : (
-          <div
-            style={{
-              fontSize: '1.2rem',
-              fontWeight: 600,
-              color: '#aaa'
-            }}
-          >
-            n/d{' '}
-            <span
-              style={{
-                fontSize: '0.75rem',
-                color: '#888'
-              }}
-            >
-              (durata Oracle non disponibile)
-            </span>
-          </div>
-        )}
-      </div>
-
-
-      <div>
-        <span style={{ fontSize: '0.75rem', color: '#888', display: 'block' }}>CPU orchestrazione framework</span>
-        <div style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff' }}>
-          {displayedTelemetry.orchestrationOverheadMs.toFixed(1)}{' '}
-          <span style={{ fontSize: '0.75rem', color: '#888' }}>
-            ms · NODE_PROCESS_CPU
-          </span>
-        </div>
-      </div>
-    </div>
-  );
+export const TelemetryHUD: React.FC<Props> = ({ telemetry, overallTelemetry, summary, currentIteration, maxIterations }) => {
+  const metrics = summary?.analytics?.metrics;
+  const liveTotal = telemetry.tokenUsageAvailable && telemetry.promptTokens !== null && telemetry.completionTokens !== null
+    ? telemetry.promptTokens + telemetry.completionTokens : null;
+  const total = summary ? metrics?.tokens : liveTotal;
+  const inference = summary ? metrics?.inferenceDurationMs : telemetry.inferenceDurationMs;
+  const oracle = summary ? metrics?.oracleDurationMs : telemetry.oracleDurationAvailable ? telemetry.oracleDurationMs : null;
+  const fields = [
+    { label: summary ? 'Semantic iterations (recorded)' : 'Session iteration target',
+      value: summary ? formatNumber(metrics?.semanticIterations, 'Unknown — legacy counter')
+        : `${formatNumber(currentIteration)} / ${formatNumber(maxIterations)}` },
+    { label: summary ? 'Total run token footprint' : 'Observed token footprint', value: formatTokens(total) },
+    { label: 'LLM inference duration', value: formatDuration(inference) },
+    { label: 'Oracle duration', value: formatDuration(oracle) },
+    { label: 'Total autonomous duration', value: formatDuration(summary ? metrics?.totalDurationMs : telemetry.totalDurationMs) },
+    { label: 'Orchestration CPU — NODE_PROCESS_CPU (diagnostic)',
+      value: formatDuration(summary ? metrics?.orchestrationOverheadMs : (overallTelemetry ?? telemetry).orchestrationOverheadMs) }
+  ];
+  return <section aria-label="Telemetry" style={{ display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12,
+    background: 'var(--surface, #fff)', padding: '20px', borderRadius: 12, border: '1px solid var(--border, #e2e8f0)' }}>
+    {fields.map(({ label, value }) => <div key={label} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+      <span style={{ fontSize: 12, color: 'var(--muted, #64748b)', display: 'block' }}>{label}</span>
+      <div aria-label={`${label}: ${value}`} style={{ fontSize: 22, fontWeight: 600, color: 'var(--text, #1e293b)' }}>{value}</div>
+    </div>)}
+  </section>;
 };

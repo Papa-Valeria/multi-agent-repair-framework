@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, BarChart3, Clock3, GitCompareArrows, Play } from 'lucide-react';
+import { ArrowDownUp, BarChart3, CalendarDays, ChevronDown, Clock3, GitCompareArrows, Play, UserRound, UsersRound } from 'lucide-react';
 import type {
   AggregatedMetricsReport,
   ExperimentCategory,
-  RunSummary,
-  StoredRun
+  RunSummary
 } from '../../../src/types/analytics.js';
+import type { PersistedStoredRun as StoredRun } from '../../../src/types/storedRun.js';
+import { AnalyticsOverview } from './MetricDisplay.js';
+import { AuthoritativePairingDisplay } from './AuthoritativePairingDisplay.js';
+import { RunSummaryDetails } from './RunDetails.js';
+import { HistoryNotice } from './HistoryNotice.js';
+import { fetchHistory, type ArtifactError } from '../utils/history.js';
+import { AnalyticsNavigation, ResearchOverview, ResearchPerformance, EfficiencyMetrics, OracleMetrics, type AnalyticsSection } from './ResearchSections.js';
+import { StoredRuns } from './StoredRuns.js';
+import { RuntimeFilterControl } from './RunListControls.js';
+import { DEFAULT_RUN_FILTERS } from '../utils/runList.js';
+import { formatRate as formatPercent, formatNumber as formatNullableInteger,
+  formatDuration as formatNullableDuration, formatBoolean, formatComparability, isObservedNumber, metricSupport } from '../utils/semanticDisplay.js';
 
 const API_BASE = 'http://localhost:3000/api';
 type Scope = 'GLOBAL' | 'PAIRED';
@@ -19,6 +30,7 @@ const HISTORY_COLUMNS = [
   'autonomousOutcome',
   'finalization',
   'provenance',
+  'comparability',
   'iterations',
   'testPass',
   'applicable',
@@ -37,14 +49,16 @@ const HISTORY_COLUMN_COUNT =
   HISTORY_COLUMNS.length;
 
 interface Props {
-  readonly onReplay: (run: StoredRun) => void;
+  readonly initialSection?: AnalyticsSection;
+  readonly onReplay: (run: StoredRun, summary: RunSummary) => void;
+  readonly replayLocked: boolean;
 }
 
 const panelStyle: React.CSSProperties = {
-  background: '#252526',
-  border: '1px solid #3c3c3c',
-  borderRadius: 4,
-  padding: 16
+  background: 'var(--surface)',
+  border: '1px solid var(--border)',
+  borderRadius: 12,
+  padding: 20
 };
 
 interface ComparableTokenRun {
@@ -70,6 +84,8 @@ function toComparableTokenRun(
 
   if (
     !run.comparability.agentUsageObserved ||
+    ![metrics.totalTokens, metrics.coderPromptTokens, metrics.coderCompletionTokens,
+      metrics.reviewerPromptTokens, metrics.reviewerCompletionTokens].every(isObservedNumber) ||
     !metrics.tokenUsageAvailable ||
     metrics.totalTokens === null ||
     !metrics.coderTokenUsageAvailable ||
@@ -121,34 +137,10 @@ function toComparableTokenPair(
   };
 }
 
-const mutedStyle: React.CSSProperties = { color: '#9da0a5', fontSize: 12 };
+const mutedStyle: React.CSSProperties = { color: 'var(--muted)', fontSize: 12 };
 
-function formatPercent(value: number | null): string {
-  return value === null ? 'n/d' : `${value.toFixed(1)}%`;
-}
-
-function formatRatio(numerator: number, denominator: number): string {
-  return `${numerator}/${denominator}`;
-}
-
-function formatNullableInteger(value: number | null): string {
-  return value === null ? 'n/d' : Math.round(value).toLocaleString();
-}
-
-function sumObservedTokenPair(
-  available: boolean,
-  promptTokens: number | null,
-  completionTokens: number | null
-): number | null {
-  if (
-    !available ||
-    promptTokens === null ||
-    completionTokens === null
-  ) {
-    return null;
-  }
-
-  return promptTokens + completionTokens;
+function formatRatio(numerator: number | null, denominator: number | null): string {
+  return `${formatNullableInteger(numerator)} / ${formatNullableInteger(denominator)}`;
 }
 
 function getObservedTotalTokens(
@@ -192,18 +184,11 @@ function compareNullableNumbers(
   return left - right;
 }
 
-function formatDuration(value: number): string {
-  return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${value.toFixed(0)} ms`;
-}
-
-function formatNullableDuration(value: number | null): string {
-  return value === null ? 'n/d' : formatDuration(value);
-}
-
-function buildFilterQuery(category: string, modelName: string): string {
+function buildFilterQuery(category: string, modelName: string, runtime: string): string {
   const query = new URLSearchParams();
   if (category !== 'ALL') query.set('category', category);
   if (modelName !== 'ALL') query.set('modelName', modelName);
+  if (runtime !== 'ALL') query.set('runtime', runtime);
   const value = query.toString();
   return value ? `?${value}` : '';
 }
@@ -306,8 +291,8 @@ function GroundingRateCell({
   unit
 }: {
   readonly rate: number | null;
-  readonly numerator: number;
-  readonly denominator: number;
+  readonly numerator: number | null;
+  readonly denominator: number | null;
   readonly scope: 'PROCESS' | 'FINAL';
   readonly unit: 'OLD-SIDE LINES' | 'HUNKS';
 }): React.JSX.Element {
@@ -315,23 +300,23 @@ function GroundingRateCell({
     <td
       title={
         `${scope} · ${unit}: ` +
-        `${numerator}/${denominator} ungrounded`
+        `${formatRatio(numerator, denominator)} ungrounded`
       }
     >
-      {formatPercent(rate)}{' '}
+      {rate === null && denominator === 0 ? 'No observed opportunities' : formatPercent(rate)}{' '}
       <span style={mutedStyle}>
-        ({numerator}/{denominator})
+        ({formatRatio(numerator, denominator)})
       </span>
     </td>
   );
 }
 
 function formatRunProvenance(
-  isHumanAugmented: boolean
+  isHumanAugmented: boolean | null | undefined
 ): string {
-  return isHumanAugmented
+  return isHumanAugmented === true
     ? 'HUMAN-AUGMENTED'
-    : 'AUTONOMOUS';
+    : isHumanAugmented === false ? 'No Human-Augmented finalization' : 'Unknown — human provenance';
 }
 
 function autonomousOutcomeColor(
@@ -419,7 +404,7 @@ function TokenChart({ pairs }: { readonly pairs: AggregatedMetricsReport['paired
   if (pairs.length === 0) {
     return (
       <div style={mutedStyle}>
-        Servono run accoppiati per visualizzare il confronto.
+        No legacy convenience pairs available. V5 is described unpaired; no V5 pairs are constructed.
       </div>
     );
   }
@@ -568,8 +553,17 @@ function LatencyChart({ report }: { readonly report: AggregatedMetricsReport }):
     { key: 'MULTI_AGENT' as const, label: 'Multi-Agent', color: '#cb8b28' }
   ];
 
+  const measurements = (key: 'BASELINE' | 'MULTI_AGENT') => {
+    const metrics = report.comparison?.modes[key].metrics;
+    return {
+      averageInferenceDurationMs: isObservedNumber(metrics?.inferenceDurationMs.value) ? metrics.inferenceDurationMs.value : null,
+      averageOracleDurationMs: isObservedNumber(metrics?.oracleDurationMs.value) ? metrics.oracleDurationMs.value : null,
+      inferenceSupport: metricSupport(metrics?.inferenceDurationMs),
+      oracleSupport: metricSupport(metrics?.oracleDurationMs)
+    };
+  };
   const observedDurations = modes.flatMap(({ key }) => {
-    const metric = report.modes[key];
+    const metric = measurements(key);
     const values: number[] = [];
 
     if (metric.averageInferenceDurationMs !== null) {
@@ -595,38 +589,40 @@ function LatencyChart({ report }: { readonly report: AggregatedMetricsReport }):
   const maxDuration = Math.max(1, ...observedDurations);
 
   return (
-    <svg viewBox="0 0 720 150" role="img" aria-label="Latenza LLM e oracle" style={{ width: '100%', display: 'block' }}>
+    <svg viewBox="0 0 880 220" role="img" aria-label="Unpaired inference and Oracle durations; independent observed denominators" style={{ width: '100%', display: 'block' }}>
+      <title>Unpaired observed means, independently scaled in milliseconds; missing values are not zero.</title>
       {modes.map(({ key, label, color }, index) => {
-        const metric = report.modes[key];
-        const y = 24 + index * 57;
-        const oracleComparableCount = metric.oracleDurationComparableRunCount;
-        const oracleExcludedCount = metric.oracleDurationExcludedLegacyRunCount;
+        const metric = measurements(key);
+        const y = 24 + index * 85;
         const inferenceWidth = metric.averageInferenceDurationMs === null ? null
           : (metric.averageInferenceDurationMs / maxDuration) * 420;
         const oracleWidth = metric.averageOracleDurationMs === null ? null : (metric.averageOracleDurationMs / maxDuration) * 420;
-        const oracleX = 120 + (inferenceWidth ?? 0);
 
         return (
           <g key={key}>
+            <title>{label}: inference {metric.inferenceSupport}; Oracle {metric.oracleSupport}</title>
             <text x="8" y={y + 12} fill="#d6d6d6" fontSize="12">{label}</text>
             {inferenceWidth !== null && (
-              <rect x="120" y={y} width={inferenceWidth} height="22" fill={color} />
+              <rect x="120" y={y} width={inferenceWidth} height="14" fill={color} />
             )}
             {oracleWidth !== null && (
-              <rect x={oracleX} y={y} width={oracleWidth} height="22" fill="#72a77c" />
+              <rect x="120" y={y + 18} width={oracleWidth} height="14" fill="#72a77c" />
             )}
             <text x="565" y={y + 14} fill="#d6d6d6" fontSize="11">
               LLM {formatNullableDuration(metric.averageInferenceDurationMs)} / oracle {formatNullableDuration(metric.averageOracleDurationMs)}
             </text>
-            <text x="565" y={y + 27} fill="#9da0a5" fontSize="10">
-              Oracle comparable {oracleComparableCount}{' · '}excluded legacy {oracleExcludedCount}
+            <text x="8" y={y + 48} fill="#9da0a5" fontSize="9">
+              Inference: {metric.inferenceSupport}
+            </text>
+            <text x="8" y={y + 60} fill="#9da0a5" fontSize="9">
+              Oracle: {metric.oracleSupport}
             </text>
           </g>
         );
       })}
       <g fontSize="10" fill="#aeb2b7">
-        <rect x="120" y="137" width="9" height="9" fill="#3185bd" /><text x="134" y="145">Inferenza</text>
-        <rect x="215" y="137" width="9" height="9" fill="#72a77c" /><text x="229" y="145">Oracle esterni</text>
+        <rect x="120" y="197" width="9" height="9" fill="#3185bd" /><text x="134" y="205">Inferenza</text>
+        <rect x="215" y="197" width="9" height="9" fill="#72a77c" /><text x="229" y="205">Oracle esterni</text>
       </g>
     </svg>
   );
@@ -638,11 +634,10 @@ function PairedCard({ baseline, multiAgent }: {
 }): React.JSX.Element {
   return (
     <div style={{ ...panelStyle, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
-      {[['Baseline', baseline], ['Multi-Agent', multiAgent]].map(([label, run]) => {
-        const summary = run as RunSummary | null;
+      {[{ label: 'Baseline', run: baseline }, { label: 'Multi-Agent', run: multiAgent }].map(({ label, run: summary }) => {
         return (
-          <section key={label as string} style={{ borderLeft: `3px solid ${label === 'Baseline' ? '#3185bd' : '#cb8b28'}`, paddingLeft: 12 }}>
-            <strong>{label as string}</strong>
+          <section key={label} style={{ borderLeft: `3px solid ${label === 'Baseline' ? '#3185bd' : '#cb8b28'}`, paddingLeft: 12, minWidth: 0 }}>
+            <strong>{label} — legacy convenience pair</strong>
             {summary ? <>
               <div style={{ marginTop: 8 }}>
                 <span style={mutedStyle}>
@@ -672,7 +667,7 @@ function PairedCard({ baseline, multiAgent }: {
                 </strong>
                 {' · '}
                 {formatRunProvenance(
-                  summary.metadata.isHumanAugmented
+                  summary.analytics?.humanAugmented
                 )}
               </div>
 
@@ -680,7 +675,7 @@ function PairedCard({ baseline, multiAgent }: {
                 {summary.metadata.totalIterations} iterazioni
               </div>
               <div style={mutedStyle}>{formatNullableInteger(getObservedTotalTokens(summary))} token · {formatPercent(summary.metrics.testPassRatePct)} test pass</div>
-              <div style={mutedStyle}>{summary.metrics.residualSastCount} finding SAST · {formatNullableDuration(getComparableOracleDuration(summary))} oracle comparabile</div>
+              <div style={mutedStyle}>{formatNullableInteger(summary.metrics.residualSastCount)} finding SAST · {formatNullableDuration(getComparableOracleDuration(summary))} oracle comparabile</div>
               <div style={mutedStyle}>Run {summary.metadata.runId.slice(0, 8)}</div>
             </> : <div style={{ ...mutedStyle, marginTop: 8 }}>Run non disponibile per questo task/filtro.</div>}
           </section>
@@ -690,83 +685,112 @@ function PairedCard({ baseline, multiAgent }: {
   );
 }
 
-export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
+export const AnalyticsView: React.FC<Props> = ({ initialSection = 'Overview', onReplay, replayLocked }) => {
   const [scope, setScope] = useState<Scope>('GLOBAL');
   const [category, setCategory] = useState<'ALL' | ExperimentCategory>('ALL');
-  const [modelName, setModelName] = useState('ALL');
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [summary, setSummary] = useState<AggregatedMetricsReport | null>(null);
   const [history, setHistory] = useState<RunSummary[]>([]);
-  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [modelOptionRuns, setModelOptionRuns] = useState<readonly RunSummary[]>([]);
   const [comparison, setComparison] = useState<{ baseline: RunSummary | null; multiAgent: RunSummary | null } | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('timestamp');
   const [sortDescending, setSortDescending] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [auxiliaryError, setAuxiliaryError] = useState<string | null>(null);
+  const [artifactErrors, setArtifactErrors] = useState<readonly ArtifactError[]>([]);
+  const [section, setSection] = useState<AnalyticsSection>(initialSection);
+  const [runFilters, setRunFilters] = useState(DEFAULT_RUN_FILTERS);
+  const modelName = runFilters.model;
+  const runtime = runFilters.runtime;
+  const availableModels = useMemo(() => [...new Set(modelOptionRuns.map((run) => run.metadata.modelName))].sort(), [modelOptionRuns]);
+  const aggregateRequestError = summaryError ?? historyError;
+  const loading = !aggregateRequestError && (summaryLoading || historyLoading);
+  const error = aggregateRequestError ?? auxiliaryError;
+  const aggregateReady = !loading && !aggregateRequestError;
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${API_BASE}/analytics/history`, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Impossibile caricare i modelli archiviati.');
-        return response.json() as Promise<RunSummary[]>;
+    void fetchHistory('', controller.signal)
+      .then(({ runs }) => {
+        if (!controller.signal.aborted) setModelOptionRuns(runs);
       })
-      .then((runs) => setAvailableModels([...new Set(runs.map((run) => run.metadata.modelName))].sort()));
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setAuxiliaryError(reason instanceof Error ? reason.message : 'Errore nei modelli analytics.');
+      });
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    const query = buildFilterQuery(category, modelName);
-    setLoading(true);
-    setError(null);
-    void Promise.all([
-      fetch(`${API_BASE}/analytics/summary${query}`, { signal: controller.signal }),
-      fetch(`${API_BASE}/analytics/history${query}`, { signal: controller.signal })
-    ]).then(async ([summaryResponse, historyResponse]) => {
-      if (!summaryResponse.ok || !historyResponse.ok) throw new Error('Errore nel caricamento degli analytics.');
-      const [nextSummary, nextHistory] = await Promise.all([
-        summaryResponse.json() as Promise<AggregatedMetricsReport>,
-        historyResponse.json() as Promise<RunSummary[]>
-      ]);
+    const query = buildFilterQuery(category, modelName, runtime);
+    setSummaryLoading(true);
+    setSummaryError(null);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    setAuxiliaryError(null);
+    setSummary(null);
+    setHistory([]);
+    setArtifactErrors([]);
+    void fetch(`${API_BASE}/analytics/summary${query}`, { signal: controller.signal }).then(async (summaryResponse) => {
+      if (!summaryResponse.ok) throw new Error('Errore nel caricamento degli analytics.');
+      const nextSummary = await summaryResponse.json() as AggregatedMetricsReport;
+      if (controller.signal.aborted) return;
       setSummary(nextSummary);
-      setHistory(nextHistory);
-      setLoading(false);
+      setSummaryLoading(false);
     }).catch((reason: unknown) => {
-      if (reason instanceof DOMException && reason.name === 'AbortError') return;
-      setError(reason instanceof Error ? reason.message : 'Errore analytics sconosciuto.');
-      setLoading(false);
+      if (controller.signal.aborted) return;
+      setSummaryError(reason instanceof Error ? reason.message : 'Errore analytics sconosciuto.');
+      setSummaryLoading(false);
+    });
+    void fetchHistory(query, controller.signal).then((nextHistory) => {
+      if (controller.signal.aborted) return;
+      setHistory([...nextHistory.runs]);
+      setArtifactErrors(nextHistory.errors);
+      setHistoryLoading(false);
+    }).catch((reason: unknown) => {
+      if (controller.signal.aborted) return;
+      setHistoryError(reason instanceof Error ? reason.message : 'Errore analytics sconosciuto.');
+      setHistoryLoading(false);
     });
     return () => controller.abort();
-  }, [category, modelName]);
+  }, [category, modelName, runtime]);
 
-  const availableTasks = useMemo(() => [...new Set(history.map((run) => run.metadata.taskId))].sort(), [history]);
+  const availableTasks = useMemo(() => [...new Set(history.filter((run) => run.schemaVersion !== 5)
+    .map((run) => run.metadata.taskId))].sort(), [history]);
   useEffect(() => {
-    if (availableTasks.length > 0 && !availableTasks.includes(selectedTaskId)) {
+    if (!availableTasks.includes(selectedTaskId)) {
+      setComparison(null);
       setSelectedTaskId(availableTasks[0] ?? '');
     }
   }, [availableTasks, selectedTaskId]);
 
   useEffect(() => {
+    setComparison(null);
     if (scope !== 'PAIRED' || !selectedTaskId) {
-      setComparison(null);
       return;
     }
     const controller = new AbortController();
-    const query = buildFilterQuery(category, modelName);
+    const query = buildFilterQuery(category, modelName, runtime);
     void fetch(`${API_BASE}/analytics/compare/${encodeURIComponent(selectedTaskId)}${query}`, { signal: controller.signal })
       .then(async (response) => {
         if (response.status === 404) return { baseline: null, multiAgent: null };
         if (!response.ok) throw new Error('Impossibile caricare il confronto accoppiato.');
         return response.json() as Promise<{ baseline: RunSummary | null; multiAgent: RunSummary | null }>;
       })
-      .then(setComparison)
+      .then((nextComparison) => {
+        if (!controller.signal.aborted) setComparison(nextComparison);
+      })
       .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
         if (reason instanceof DOMException && reason.name === 'AbortError') return;
-        setError(reason instanceof Error ? reason.message : 'Errore confronto task.');
+        setAuxiliaryError(reason instanceof Error ? reason.message : 'Errore confronto task.');
       });
     return () => controller.abort();
-  }, [scope, selectedTaskId, category, modelName]);
+  }, [scope, selectedTaskId, category, modelName, runtime]);
 
   const sortedHistory = useMemo(() => [...history].sort((left, right) => {
     let difference = 0;
@@ -791,57 +815,138 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
     try {
       const response = await fetch(`${API_BASE}/experiments/${encodeURIComponent(runId)}`);
       if (!response.ok) throw new Error('Impossibile caricare il run per il replay.');
-      onReplay(await response.json() as StoredRun);
+      const summary = history.find((run) => run.metadata.runId === runId);
+      if (!summary) throw new Error('Osservazioni analytics del run non disponibili.');
+      onReplay(await response.json() as StoredRun, summary);
     } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : 'Errore durante il replay.');
+      setAuxiliaryError(reason instanceof Error ? reason.message : 'Errore durante il replay.');
     }
   };
+  const comparisonScope = <section className="comparison-scope" aria-labelledby="analytics-legacy-pairs-title">
+    <h3 id="analytics-legacy-pairs-title">Legacy convenience pairs (V1–V4 only)</h3>
+    <div className="button-row">
+      <button onClick={() => setScope('GLOBAL')} aria-pressed={scope === 'GLOBAL'} style={scopeButtonStyle(scope === 'GLOBAL')}><BarChart3 size={15} /> Suite Aggregata</button>
+      <button onClick={() => setScope('PAIRED')} aria-pressed={scope === 'PAIRED'} style={scopeButtonStyle(scope === 'PAIRED')}><GitCompareArrows size={15} /> Legacy convenience pairs (V1–V4 only)</button>
+    </div>
+    {scope === 'PAIRED' && (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <label htmlFor="paired-task" style={mutedStyle}>Task</label>
+        <select id="paired-task" value={selectedTaskId} onChange={(event) => { setComparison(null); setSelectedTaskId(event.target.value); }} style={{ minWidth: 280, maxWidth: '100%', background: '#1e1e1e', color: '#ddd', border: '1px solid #555', padding: 7 }}>
+          {availableTasks.map((taskId) => <option key={taskId} value={taskId}>{taskId}</option>)}
+        </select>
+      </div>
+    )}
+    {scope === 'PAIRED' && <PairedCard baseline={comparison?.baseline ?? null} multiAgent={comparison?.multiAgent ?? null} />}
+  </section>;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 20, color: '#f3f3f3' }}>Research Analytics</h2>
-          <div style={{ ...mutedStyle, marginTop: 4 }}>Metriche calcolate dagli artefatti sperimentali persistiti</div>
+    <div className={`analytics-view${section === 'Overview' ? ' analytics-overview-page' : section === 'Performance' ? ' analytics-performance-page' : section === 'Efficiency' ? ' analytics-efficiency-page' : section === 'Oracles' ? ' analytics-oracles-page' : ' analytics-runs-page'}`} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <footer className="analytics-sidebar-footer">Repair Research.<br />v1.0.0 (Thesis)</footer>
+      <div className="analytics-header">
+      <div className="analytics-header-main">
+      {section !== 'Overview' ? <header className="pf-heading">
+        <div><span className="eyebrow">RESEARCH ANALYTICS</span><h1>{section === 'Runs' ? 'Experimental Runs' : section}</h1>
+          <p>{section === 'Efficiency'
+            ? 'Compare the computational and execution costs of single-agent and multi-agent strategies.'
+            : section === 'Oracles' ? 'Analyze verification outcomes across oracles and strategies.'
+            : section === 'Runs' ? 'Browse, filter and inspect individual experimental runs.'
+            : 'Compare the effectiveness of single-agent and multi-agent strategies.'}</p></div>
+        <div className="pf-research-visual">
+          <div className="ao-task-visual" aria-label="Repair and Create research tasks">
+            <span><strong>REPAIR</strong><small>Fix and maintain<br />existing code</small></span><b aria-hidden="true">&rarr;</b>
+            <strong className="ao-task-center">TASK</strong><b aria-hidden="true">&rarr;</b>
+            <span><strong>CREATE</strong><small>Implement new<br />functionality</small></span>
+          </div>
+          <div className="pf-strategies">
+            <div><UserRound size={20} aria-hidden="true" /><span>Baseline<small>Single-Agent</small></span></div>
+            <div><UsersRound size={23} aria-hidden="true" /><span>Multi-Agent<small>Self-Refinement</small></span></div>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={mutedStyle}>Categoria
-            <select value={category} onChange={(event) => setCategory(event.target.value as 'ALL' | ExperimentCategory)} style={{ marginLeft: 6, background: '#1e1e1e', color: '#ddd', border: '1px solid #555', padding: 6 }}>
-              <option value="ALL">Tutte</option><option value="REPAIR">REPAIR</option><option value="CREATE">CREATE</option>
-            </select>
-          </label>
-          <label style={mutedStyle}>Modello
-            <select value={modelName} onChange={(event) => setModelName(event.target.value)} style={{ marginLeft: 6, background: '#1e1e1e', color: '#ddd', border: '1px solid #555', padding: 6 }}>
-              <option value="ALL">Tutti</option>{availableModels.map((model) => <option key={model} value={model}>{model}</option>)}
-            </select>
-          </label>
+        <div className="pf-motto">DIFFERENT TASKS.<br />DIFFERENT STRATEGIES.<br />MEASURABLE<br />TRADE-OFFS.</div>
+      </header> : <header className="ao-heading">
+        <div><span className="eyebrow">ANALYSIS &amp; INSIGHTS</span><h1>Research Analytics</h1>
+          <p>Experimental comparison of single-agent and multi-agent strategies.</p></div>
+        <div className="ao-heading-visual" aria-label="Repair and Create research tasks">
+          <span className="ao-heading-motto">FROM EXPERIMENTS<br />TO EVIDENCE.</span>
+          <div className="ao-task-visual"><span><strong>REPAIR</strong><small>Fix and maintain<br />existing code</small></span><b aria-hidden="true">&rarr;</b>
+            <strong className="ao-task-center">TASK</strong><b aria-hidden="true">&rarr;</b>
+            <span><strong>CREATE</strong><small>Implement new<br />functionality</small></span></div>
         </div>
-      </header>
+      </header>}
 
-      <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid #444', paddingBottom: 8 }}>
-        <button onClick={() => setScope('GLOBAL')} aria-pressed={scope === 'GLOBAL'} style={scopeButtonStyle(scope === 'GLOBAL')}><BarChart3 size={15} /> Suite Aggregata</button>
-        <button onClick={() => setScope('PAIRED')} aria-pressed={scope === 'PAIRED'} style={scopeButtonStyle(scope === 'PAIRED')}><GitCompareArrows size={15} /> Confronto Paired Task</button>
+      <AnalyticsNavigation value={section} onChange={setSection} />
       </div>
-
-      {scope === 'PAIRED' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <label htmlFor="paired-task" style={mutedStyle}>Task</label>
-          <select id="paired-task" value={selectedTaskId} onChange={(event) => setSelectedTaskId(event.target.value)} style={{ minWidth: 280, maxWidth: '100%', background: '#1e1e1e', color: '#ddd', border: '1px solid #555', padding: 7 }}>
-            {availableTasks.map((taskId) => <option key={taskId} value={taskId}>{taskId}</option>)}
-          </select>
+      {(section === 'Overview' || section === 'Performance' || section === 'Efficiency' || section === 'Oracles') && <div className="ao-filters">
+        <div className="ao-filter-group" role="group" aria-label="Task Category"><span>Task Category</span>
+          <div className="ao-filter-buttons">{(['ALL', 'REPAIR', 'CREATE'] as const).map((value) =>
+            <button key={value} type="button" aria-pressed={category === value}
+              onClick={() => { setComparison(null); setCategory(value); }}>{value === 'ALL' ? 'All' : value === 'REPAIR' ? 'Repair' : 'Create'}</button>)}</div>
         </div>
-      )}
+        <div className="ao-filter-group ao-model-filter" role="group" aria-label="Model"><span>Model</span>
+          <div className="ao-filter-buttons">{['ALL', ...availableModels].map((value) =>
+            <button key={value} type="button" aria-pressed={modelName === value} title={value === 'ALL' ? 'All models' : value}
+              onClick={() => { setComparison(null); setRunFilters((current) => ({ ...current, model: value })); }}>{value === 'ALL' ? 'All' : value.replace(/:.*$/, '')
+                .replace(/^qwen2\.5-coder$/i, 'Qwen2.5').replace(/^codellama$/i, 'Code Llama').replace(/^deepseek-coder$/i, 'DeepSeek')}</button>)}</div>
+        </div>
+        <div className="ao-filter-group">
+          <RuntimeFilterControl value={runtime} onChange={(value) => {
+            setComparison(null);
+            setRunFilters((current) => ({ ...current, runtime: value }));
+          }} />
+        </div>
+        <button className="ao-date-filter" type="button" disabled title="Date-range filtering is not supported."
+          aria-label="Date range unavailable"><CalendarDays size={15} aria-hidden="true" /><span>Date range: {section === 'Oracles' ? '—' : 'N/A'}</span><ChevronDown size={13} aria-hidden="true" /></button>
+        <span className="ao-filter-count">Filtered runs: <strong>{loading ? 'Loading...' : formatNullableInteger(aggregateReady ? summary?.totalRuns : undefined)}</strong>
+          {aggregateReady && artifactErrors.length > 0 && <small>{artifactErrors.length} archived artifacts excluded</small>}</span>
+      </div>}
+      </div>
+      {section === 'Runs' ? <StoredRuns history={{ runs: history, errors: artifactErrors }} loading={historyLoading} error={historyError}
+        category={category} onCategoryChange={(value) => { setComparison(null); setCategory(value); }}
+        modelOptionRuns={modelOptionRuns.length > 0 ? modelOptionRuns : history}
+        filters={runFilters} onFiltersChange={(value) => {
+          if (value.model !== modelName) setComparison(null);
+          setRunFilters(value);
+        }} locked={replayLocked} onReplay={onReplay} /> : <>
+      {((section !== 'Overview' && section !== 'Performance' && section !== 'Efficiency' && section !== 'Oracles') || loading || error) && <HistoryNotice loading={loading} error={error} result={{ runs: history, errors: artifactErrors }} />}
 
-      {error && <div role="alert" style={{ ...panelStyle, color: '#f48771' }}>{error}</div>}
-      {loading && <div style={mutedStyle}>Caricamento run persistiti...</div>}
-
-      {scope === 'PAIRED' && <PairedCard baseline={comparison?.baseline ?? null} multiAgent={comparison?.multiAgent ?? null} />}
-
-      {summary && (
+      {aggregateReady && summary && (
         <>
+          {section === 'Overview' && <><ResearchOverview report={summary} runs={history} />
+            <div className="ao-footer">
+              {!loading && !error && <div className="ao-archive-notice">
+                <span className="ao-info" aria-hidden="true">i</span><div className="ao-archive-copy">
+                  {artifactErrors.length > 0 ? <HistoryNotice loading={loading} error={error} result={{ runs: history, errors: artifactErrors }} />
+                    : <strong>{artifactErrors.length} archived runs excluded from this analysis</strong>}
+                  <p>Archived artifacts that cannot be loaded are excluded from this analysis.</p>
+                </div>
+              </div>}
+              <aside className="ao-explore"><BarChart3 size={28} aria-hidden="true" /><div><h2>Explore deeper</h2>
+                <p>Use the tabs above to analyze performance, efficiency, oracle results and individual runs.</p></div></aside>
+            </div>
+          </>}
+          {section === 'Performance' && <ResearchPerformance report={summary} runs={history} />}
+          {section === 'Efficiency' && <EfficiencyMetrics report={summary} runs={history} />}
+          {section === 'Oracles' && <OracleMetrics report={summary} runs={history} category={category}
+            onCategoryChange={(value) => { setComparison(null); setCategory(value); }} />}
+          {section !== 'Overview' && section !== 'Performance' && section !== 'Efficiency' && section !== 'Oracles' && renderAdditionalEvidence()}
+        </>
+      )}
+      {section === 'Overview' && comparisonScope}
+      </>}
+    </div>
+  );
+
+  function renderAdditionalEvidence(): React.JSX.Element | null {
+    if (!summary) return null;
+    const EvidenceContainer = section === 'Overview' ? 'section' : 'details';
+    return <EvidenceContainer className="advanced-analytics">
+          {section === 'Overview' ? <h3>Additional raw / unpaired / legacy descriptive evidence</h3>
+            : <summary>Additional raw / unpaired / legacy descriptive evidence</summary>}
+          <AnalyticsOverview report={summary} />
+          {summary.authoritativePairing && <AuthoritativePairingDisplay report={summary.authoritativePairing} />}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
             <ConvergenceKpi
-              label="Raw convergence"
+              label="Legacy raw convergence"
               baselineRate={
                 summary.modes.BASELINE
                   .rawConvergenceRatePct
@@ -866,12 +971,12 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                 summary.modes.MULTI_AGENT
                   .rawConvergenceDenominator
               }
-              detail="Tutti i run, inclusi quelli invalidi"
+              detail="All selected runs, including observed failures; not an artifact-validity score."
               accent="#56a6d8"
             />
 
             <ConvergenceKpi
-              label="Valid-run convergence"
+              label="Legacy eligible-run convergence"
               baselineRate={
                 summary.modes.BASELINE
                   .validRunConvergenceRatePct
@@ -897,7 +1002,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                   .validRunConvergenceDenominator
               }
               detail={
-                `Invalid run: B ${summary.modes.BASELINE.invalidRunCount
+                `Excluded from legacy valid-convergence KPI: B ${summary.modes.BASELINE.invalidRunCount
                 } · M ${summary.modes.MULTI_AGENT.invalidRunCount
                 }`
               }
@@ -906,7 +1011,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
 
 
             <Kpi
-              label="Autonomous Recovery Rate"
+              label="Legacy convenience-pair recovery"
               value={formatPercent(
                 summary.autonomousRecoveryRatePct
               )}
@@ -920,7 +1025,8 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
               }
               accent="#d4ad55"
             />
-            <Kpi label="Token per run verificato" value={formatNullableInteger(summary.averageTokensPerVerifiedRun)} detail="Media token dei run verificati" accent="#90b2a1" />
+            <Kpi label="Token per run verificato" value={formatNullableInteger(summary.averageTokensPerVerifiedRun)}
+              detail={metricSupport(summary.analytics?.metrics.verifiedTokens)} accent="#90b2a1" />
             <Kpi
               label="Avg process churn"
               value={
@@ -928,7 +1034,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                   summary.averageProcessCodeChurnLines
                 )
               }
-              detail="Media linee modificate lungo il processo di refinement"
+              detail={metricSupport(summary.analytics?.metrics.processCodeChurnLines)}
               accent="#b58bd2"
             />
             <Kpi
@@ -938,7 +1044,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                   summary.averageFinalCodeChurnLines
                 )
               }
-              detail="Media linee modificate nella patch finale"
+              detail={metricSupport(summary.analytics?.metrics.finalCodeChurnLines)}
               accent="#7ca6d8"
             />
 
@@ -946,7 +1052,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))', gap: 12 }}>
             <section style={panelStyle}>
-              <h3 style={chartTitleStyle}>Token footprint per task</h3>
+              <h3 style={chartTitleStyle}>Token footprint — legacy convenience pairs only</h3>
               <TokenChart pairs={summary.pairedTasks} />
             </section>
             <section style={panelStyle}>
@@ -954,7 +1060,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
               <LatencyChart report={summary} />
             </section>
             <section style={panelStyle}>
-              <h3 style={chartTitleStyle}>Process vs final churn e SAST residuo per task</h3>
+              <h3 style={chartTitleStyle}>Process vs final churn e SAST per run (unpaired)</h3>
               <div style={{ overflowX: 'auto' }}>
                 <table style={tableStyle}>
                   <thead>
@@ -979,7 +1085,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                       <th>Warning</th>
                     </tr>
                   </thead>
-                  <tbody>{summary.pairedTasks.flatMap((pair) => [pair.baseline, pair.multiAgent].map((run) => (
+                  <tbody>{history.map((run) => (
                     <tr key={run.metadata.runId}>
                       <td>{run.metadata.taskId}</td>
                       <td>{run.metadata.mode}</td>
@@ -987,18 +1093,18 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                       <td>{run.metrics.processDeletedLines}</td>
                       <td>{run.metrics.finalAddedLines}</td>
                       <td>{run.metrics.finalDeletedLines}</td>
-                      <td>{run.metrics.residualSastCount}</td>
-                      <td>{run.metrics.sastErrors}</td>
-                      <td>{run.metrics.sastWarnings}</td>
+                      <td>{formatNullableInteger(run.metrics.residualSastCount)}</td>
+                      <td>{formatNullableInteger(run.metrics.sastErrors)}</td>
+                      <td>{formatNullableInteger(run.metrics.sastWarnings)}</td>
                     </tr>
-                  )))}</tbody>
+                  ))}</tbody>
                 </table>
               </div>
             </section>
             <section style={panelStyle}>
-              <h3 style={chartTitleStyle}>Cicli di arresto</h3>
+              <h3 style={chartTitleStyle}>Legacy convergence buckets (not budget exhaustion evidence)</h3>
               <table style={tableStyle}>
-                <thead><tr><th>Modalità</th><th>n=1</th><th>n=2</th><th>n=3</th><th>Nmax</th></tr></thead>
+                <thead><tr><th>Modalità</th><th>n=1</th><th>n=2</th><th>n=3</th><th>UNRESOLVED (legacy N_MAX)</th></tr></thead>
                 <tbody>{(['BASELINE', 'MULTI_AGENT'] as const).map((mode) => (
                   <tr key={mode}>
                     <td>{mode}</td>
@@ -1028,12 +1134,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.pairedTasks.flatMap(
-                    (pair) =>
-                      [
-                        pair.baseline,
-                        pair.multiAgent
-                      ].map((run) => (
+                  {history.map((run) => (
                         <tr key={run.metadata.runId}>
                           <td>{run.metadata.taskId}</td>
                           <td>{run.metadata.mode}</td>
@@ -1066,7 +1167,7 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                             denominator={run.metrics.finalPatchGrounding.hunks}
                           />
                         </tr>
-                      ))
+                      )
                   )}
                 </tbody>
               </table>
@@ -1088,7 +1189,8 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                   <th>Autonomous outcome</th>
                   <th>Finalization</th>
                   <th>Provenance</th>
-                  <th>n</th>
+                  <th>Comparability</th>
+                  <th>Semantic (V5) / legacy iterations</th>
                   <th>Test pass</th>
                   <th>Applicabile</th>
                   <th>Fuzzy</th>
@@ -1114,8 +1216,9 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                 <tbody>
                   {sortedHistory.map((run) => (
                     <tr key={run.metadata.runId}>
-                      <td>{new Date(run.metadata.timestamp).toLocaleString()}</td>
-                      <td>{run.metadata.taskId}</td><td>{run.metadata.category}</td><td>{run.metadata.modelName}</td><td>{run.metadata.mode}</td>
+                      <td>{run.metadata.timestamp}</td>
+                      <td><details><summary>{run.metadata.taskId}</summary><RunSummaryDetails run={run} /></details></td>
+                      <td>{run.metadata.category}</td><td>{run.metadata.modelName}</td><td>{run.metadata.mode === 'BASELINE' ? 'Baseline' : 'Multi-Agent'}</td>
                       <td
                         style={{
                           color: autonomousOutcomeColor(
@@ -1149,13 +1252,14 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                         }}
                       >
                         {formatRunProvenance(
-                          run.metadata.isHumanAugmented
+                          run.analytics?.humanAugmented
                         )}
                       </td>
-                      <td>{run.metadata.totalIterations}</td>
+                      <td>{formatComparability(run.analytics?.comparability)}</td>
+                      <td>{formatNullableInteger(run.schemaVersion === 5 ? run.analytics?.metrics.semanticIterations : run.metadata.totalIterations)}</td>
                       <td>{formatPercent(run.metrics.testPassRatePct)}</td>
-                      <td>{run.metrics.allPatchesApplicable ? 'Sì' : 'No'}</td>
-                      <td>{run.metrics.fuzzyFallbackUsed ? 'Sì' : 'No'}</td>
+                      <td>{formatBoolean(run.metrics.allPatchesApplicable)}</td>
+                      <td>{formatBoolean(run.metrics.fuzzyFallbackUsed)}</td>
                       <GroundingRateCell
                         scope="PROCESS"
                         unit="OLD-SIDE LINES"
@@ -1220,30 +1324,10 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
                         }
                       />
                       <td>{run.metrics.patchFlappingDetected ? 'Sì' : 'No'}</td>
-                      <td>{formatNullableInteger(
-                        run.comparability.agentUsageObserved
-                          ? sumObservedTokenPair(
-                            run.metrics
-                              .coderTokenUsageAvailable,
-                            run.metrics.coderPromptTokens,
-                            run.metrics.coderCompletionTokens
-                          )
-                          : null
-                      )}</td>
-                      <td>{formatNullableInteger(
-                        run.comparability.agentUsageObserved
-                          ? sumObservedTokenPair(
-                            run.metrics
-                              .reviewerTokenUsageAvailable,
-                            run.metrics.reviewerPromptTokens,
-                            run.metrics
-                              .reviewerCompletionTokens
-                          )
-                          : null
-                      )
-                      }</td>
+                      <td>{formatNullableInteger(run.analytics?.metrics.coderTokens)}</td>
+                      <td>{formatNullableInteger(run.analytics?.metrics.reviewerTokens)}</td>
                       <td>{formatNullableInteger(getObservedTotalTokens(run))}</td>
-                      <td><button onClick={() => void replay(run.metadata.runId)} style={replayButtonStyle}><Play size={13} /> Replay</button></td>
+                      <td><button disabled={replayLocked} onClick={() => void replay(run.metadata.runId)} style={replayButtonStyle}><Play size={13} /> Replay</button></td>
                     </tr>
                   ))}
                   {sortedHistory.length === 0 && (
@@ -1280,10 +1364,8 @@ export const AnalyticsView: React.FC<Props> = ({ onReplay }) => {
               summary.humanOverrideRatePct
             )}
           </div>
-        </>
-      )}
-    </div>
-  );
+          </EvidenceContainer>;
+  }
 };
 
 function scopeButtonStyle(active: boolean): React.CSSProperties {

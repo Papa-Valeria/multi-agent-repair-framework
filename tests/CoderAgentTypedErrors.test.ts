@@ -287,7 +287,7 @@ describe(
                         'CoderOutputExtractionError',
 
                     message:
-                        'La risposta generata non contiene un blocco Unified Diff valido.'
+                        'La risposta generata non contiene un candidato Unified Diff riconoscibile'
                 });
             }
         );

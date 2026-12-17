@@ -333,6 +333,9 @@ const createLegacyRun = (
                     oracleDurationMs:
                         10,
 
+                    oracleDurationAvailable:
+                        true,
+
                     orchestrationOverheadMs:
                         10,
 
@@ -374,6 +377,9 @@ const createLegacyRun = (
 
             oracleDurationMs:
                 10,
+
+            oracleDurationAvailable:
+                true,
 
             orchestrationOverheadMs:
                 10,
@@ -685,6 +691,9 @@ const createV2Run =
                         oracleDurationMs:
                             30,
 
+                        oracleDurationAvailable:
+                            true,
+
                         orchestrationOverheadMs:
                             20,
 
@@ -729,6 +738,9 @@ const createV2Run =
 
                 oracleDurationMs:
                     30,
+
+                oracleDurationAvailable:
+                    true,
 
                 orchestrationOverheadMs:
                     20,

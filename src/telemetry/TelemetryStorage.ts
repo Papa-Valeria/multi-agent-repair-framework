@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import { aggregateAuthoritativePairing } from '../analytics/PairedAnalytics.js';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  aggregateAnalytics, aggregateAnalyticsMode, analyticsTargetSources,
+  normalizeAnalyticsSummary, pooledGrounding, ratio, v5AnalyticsMetadata
+} from '../analytics/AnalyticsSemantics.js';
+import { buildAuthoritativePairs } from '../analytics/AuthoritativePairing.js';
+import { createFixtureIdentity } from '../experiments/FixtureIdentity.js';
 import { measurePatchGrounding } from '../git/UnifiedDiff.js';
+import { assertReplicationIdentity } from '../experiments/ReplicationExecutionPlan.js';
 import type {
   AggregatedMetricsReport,
+  AnalyticsRuntime,
   ExperimentCategory,
   ExperimentMetadata,
   ExperimentMode,
@@ -13,19 +23,72 @@ import type {
   PairedTaskMetrics,
   RunHistoryFilters,
   RunSummary,
-  StoredRun,
+  StoredRun as AnalyticsStoredRun,
   StoredRunV1,
   StoredRunV2,
   StoredRunV3,
   StoredRunV4
 } from '../types/analytics.js';
 import type { AgentUsage, AutonomousWorkbenchSessionStatus, ComputationalTelemetry, OracleStatus, TestExecutionReport, WorkbenchSessionState } from '../types/domain.js';
+import type {
+  ConfigFingerprintPayloadV1,
+  ExperimentProfileV5,
+  FixtureIdentityV5,
+  FixtureSnapshotV5,
+  HumanFinalizationV5,
+  OracleRequirementsV5,
+  ReplicationIdentityV5,
+  RuntimeIdentityV5,
+  StoredRunV5
+} from '../types/experimentV5.js';
+import {
+  CONFIG_FINGERPRINT_V1,
+  PATCH_HASH_V1
+} from '../types/experimentV5.js';
+import type { V5RuntimeRecords } from '../types/experimentV5Runtime.js';
+import type { PersistedStoredRun } from '../types/storedRun.js';
 import { parsePytestSummary } from '../verification/PytestSummaryParser.js';
+import type { SemgrepProfile } from '../verification/SemgrepProfile.js';
+import {
+  assertStoredRunV5Invariants,
+  parseStoredRunV5
+} from './ArtifactPersistenceInvariants.js';
 import {
   assertStoredRunV2PersistenceInvariants,
   assertStoredRunV3PersistenceInvariants,
   assertStoredRunV4PersistenceInvariants
 } from './ArtifactPersistenceInvariants.js';
+
+type LegacyStoredRun = AnalyticsStoredRun;
+type StoredRun = PersistedStoredRun;
+
+function runtimeForStoredRun(run: StoredRun): AnalyticsRuntime {
+  if (run.schemaVersion !== 5 || !run.experimentProfile.runtimeIdentity.identityObserved) return 'UNKNOWN';
+  const runtime = run.experimentProfile.runtimeIdentity.runtime;
+  return runtime === 'PYTHON_PYTEST' || runtime === 'JAVA_JUNIT' ? runtime : 'UNKNOWN';
+}
+
+export interface ArtifactReadError {
+  readonly file: string;
+  readonly message: string;
+}
+
+export interface StoredRunV5SaveContext {
+  readonly mode: ExperimentMode;
+  readonly modelConfig: ExperimentModelConfig;
+  readonly category: ExperimentCategory;
+  readonly experimentProfile: ExperimentProfileV3;
+  readonly targetSources: Readonly<Record<string, string>>;
+  readonly testSources: Readonly<Record<string, string>>;
+  readonly fixtureVersion: string;
+  readonly runtimeIdentity: RuntimeIdentityV5;
+  readonly semgrepProfile: SemgrepProfile;
+  readonly oracleRequirements: OracleRequirementsV5;
+  readonly plannedReplicationIdentity: ReplicationIdentityV5;
+  readonly runtimeReplicationIdentity: ReplicationIdentityV5;
+  readonly runtimeRecords: V5RuntimeRecords;
+  readonly humanFinalization?: HumanFinalizationV5;
+}
 
 export class TelemetryStorage {
   constructor(private readonly storageDirectory = path.resolve(process.cwd(), 'experiments_log')) { }
@@ -212,6 +275,16 @@ export class TelemetryStorage {
 
   public async saveRun(
     session: WorkbenchSessionState,
+    context: StoredRunV5SaveContext
+  ): Promise<string> {
+    const run = this.materializeStoredRunV5(session, context);
+    assertStoredRunV5Invariants(run);
+    await this.writeRun(run);
+    return run.metadata.runId;
+  }
+
+  public async saveLegacyRun(
+    session: WorkbenchSessionState,
     mode: ExperimentMode,
     modelConfig: ExperimentModelConfig,
     category: ExperimentCategory,
@@ -265,9 +338,186 @@ export class TelemetryStorage {
     return runId;
   }
 
+  private materializeStoredRunV5(
+    session: WorkbenchSessionState,
+    context: StoredRunV5SaveContext
+  ): StoredRunV5 {
+    const blockers = context.runtimeRecords.materializationBlockers;
+    if (blockers.length > 0) {
+      throw new Error(
+        `StoredRunV5 non materializzabile: ${blockers.join(' | ')}`
+      );
+    }
+
+    assertReplicationIdentity(context.plannedReplicationIdentity);
+    assertReplicationIdentity(context.runtimeReplicationIdentity);
+    if (!isDeepStrictEqual(
+      context.plannedReplicationIdentity,
+      context.runtimeReplicationIdentity
+    )) {
+      throw new Error(
+        'La replication identity runtime differisce dal piano autorevole.'
+      );
+    }
+
+    const runId = session.runId ?? randomUUID();
+    const timestamp = new Date().toISOString();
+    const autonomousStatus = this.resolveAutonomousStatus(session);
+    const sessionWithRunId: WorkbenchSessionState = {
+      ...session,
+      runId,
+      autonomousStatus
+    };
+    const legacyProfile = context.experimentProfile;
+    const fixtureVersion = context.fixtureVersion;
+    if (fixtureVersion.trim().length === 0) {
+      throw new Error('fixtureVersion deve essere non vuoto.');
+    }
+    const capturedFixtureId = createFixtureIdentity({
+      category: context.category,
+      issueSpec: legacyProfile.fixture.issueSpec,
+      targetSources: context.targetSources,
+      testSources: context.testSources
+    });
+    if (capturedFixtureId !== legacyProfile.fixture.id) {
+      throw new Error(
+        'Fixture identity non corrisponde allo snapshot catturato all’inizio del run.'
+      );
+    }
+
+    const fixture: FixtureIdentityV5 = {
+      fixtureId: legacyProfile.fixture.id,
+      fixtureVersion,
+      taskId: legacyProfile.fixture.taskId,
+      category: legacyProfile.fixture.category,
+      targetFiles: legacyProfile.fixture.targetFiles,
+      testFiles: legacyProfile.fixture.testFiles,
+      issueSpec: legacyProfile.fixture.issueSpec,
+      contentHash: legacyProfile.fixture.id
+    };
+    const fixtureSnapshot: FixtureSnapshotV5 = {
+      fixtureId: fixture.fixtureId,
+      fixtureVersion,
+      manifest: {
+        issueSpec: legacyProfile.fixture.issueSpec,
+        targetSources: context.targetSources,
+        testSources: context.testSources
+      },
+      contentHash: fixture.contentHash
+    };
+
+    const configFingerprintPayload: ConfigFingerprintPayloadV1 = {
+      fixtureId: fixture.fixtureId,
+      fixtureVersion,
+      fixtureContentHash: fixture.contentHash,
+      oracleProfileId: legacyProfile.oracleProfileId,
+      promptProfileId: legacyProfile.promptProfileId,
+      semgrepProfileId: context.semgrepProfile.id,
+      semgrepProfileConfigs: context.semgrepProfile.configs,
+      oracleRequirements: context.oracleRequirements,
+      buildOracleConfig: {
+        command: legacyProfile.buildOracleConfig.command,
+        args: [...legacyProfile.buildOracleConfig.args],
+        ...(legacyProfile.buildOracleConfig.cwd !== undefined
+          ? { cwd: legacyProfile.buildOracleConfig.cwd }
+          : {}),
+        timeoutMs: legacyProfile.buildOracleConfig.timeoutMs,
+        envAllowList: [...legacyProfile.buildOracleConfig.envAllowList]
+      },
+      functionalTestOracleConfig: {
+        command: legacyProfile.functionalTestOracleConfig.command,
+        args: [...legacyProfile.functionalTestOracleConfig.args],
+        cwd: legacyProfile.functionalTestOracleConfig.cwd,
+        timeoutMs: legacyProfile.functionalTestOracleConfig.timeoutMs,
+        oracleFiles: [
+          ...legacyProfile.functionalTestOracleConfig.oracleFiles
+        ],
+        envAllowList: [
+          ...legacyProfile.functionalTestOracleConfig.envAllowList
+        ],
+        expectedExitPolicy: {
+          passExitCodes: [
+            ...legacyProfile.functionalTestOracleConfig.expectedExitPolicy
+              .passExitCodes
+          ],
+          failExitCodes: [
+            ...legacyProfile.functionalTestOracleConfig.expectedExitPolicy
+              .failExitCodes
+          ],
+          executionErrorExitCodes: [
+            ...legacyProfile.functionalTestOracleConfig.expectedExitPolicy
+              .executionErrorExitCodes
+          ]
+        },
+        allowImplicitDiscovery:
+          legacyProfile.functionalTestOracleConfig.allowImplicitDiscovery
+      },
+      semgrepConfig: {
+        command: legacyProfile.semgrepConfig.command,
+        timeoutMs: legacyProfile.semgrepConfig.timeoutMs,
+        envAllowList: [...legacyProfile.semgrepConfig.envAllowList]
+      },
+      modelConfig: context.modelConfig,
+      runtimeIdentity: context.runtimeIdentity,
+      maxTechnicalAttempts: legacyProfile.limits.maxTechnicalAttempts
+    };
+    const experimentProfile: ExperimentProfileV5 = {
+      oracleProfileId: legacyProfile.oracleProfileId,
+      promptProfileId: legacyProfile.promptProfileId,
+      semgrepProfile: context.semgrepProfile,
+      oracleRequirements: context.oracleRequirements,
+      buildOracleConfig: legacyProfile.buildOracleConfig,
+      functionalTestOracleConfig:
+        legacyProfile.functionalTestOracleConfig,
+      semgrepConfig: legacyProfile.semgrepConfig,
+      modelConfig: context.modelConfig,
+      runtimeIdentity: context.runtimeIdentity,
+      fixture,
+      limits: {
+        maxTechnicalAttempts: legacyProfile.limits.maxTechnicalAttempts,
+        semanticIterationTarget: legacyProfile.limits.maxIterations
+      },
+      configFingerprintPayload,
+      configFingerprint:
+        CONFIG_FINGERPRINT_V1(configFingerprintPayload)
+    };
+    return {
+      schemaVersion: 5,
+      ...(context.humanFinalization === undefined
+        ? {} : { humanFinalization: context.humanFinalization }),
+      ...(context.runtimeRecords.observationVersion !== undefined
+        ? {
+          observationVersion: context.runtimeRecords.observationVersion
+        }
+        : {}),
+      ...(context.runtimeRecords.technicalGateObservations !== undefined
+        ? { technicalGateObservations: context.runtimeRecords.technicalGateObservations }
+        : {}),
+      metadata: {
+        runId,
+        taskId: session.taskId,
+        category: context.category,
+        mode: context.mode,
+        timestamp,
+        status: autonomousStatus,
+        inferenceTimeoutMs: context.modelConfig.inferenceTimeoutMs
+      },
+      experimentProfile,
+      fixtureSnapshot,
+      replication: context.runtimeReplicationIdentity,
+      coderInvocations: context.runtimeRecords.coderInvocations,
+      technicalAttempts: context.runtimeRecords.technicalAttempts,
+      candidates: context.runtimeRecords.candidates,
+      semanticIterations: context.runtimeRecords.semanticIterations,
+      reviewerInvocations: context.runtimeRecords.reviewerInvocations,
+      session: sessionWithRunId
+    };
+  }
+
   public async updateRun(
     runId: string,
-    session: WorkbenchSessionState
+    session: WorkbenchSessionState,
+    humanFinalization?: HumanFinalizationV5
   ): Promise<void> {
     const existing =
       await this.getRun(
@@ -287,6 +537,19 @@ export class TelemetryStorage {
         `Il run legacy ${runId} non può essere ` +
         `aggiornato senza un profilo sperimentale completo.`
       );
+    }
+
+    if (existing.schemaVersion === 5) {
+      const updated = this.updateStoredRunV5Finalization(
+        existing,
+        session,
+        humanFinalization
+      );
+      await this.writeRun(updated, runId);
+      return;
+    }
+    if (humanFinalization !== undefined) {
+      throw new Error('HumanFinalizationV5 richiede un artifact V5.');
     }
 
     const metadata =
@@ -376,32 +639,150 @@ export class TelemetryStorage {
 
   }
 
-  public async getRun(runId: string): Promise<StoredRun | null> {
-    if (!/^[a-f0-9-]{36}$/i.test(runId)) return null;
-    const entries = await this.readRuns();
-    const run = entries.find((entry) => entry.metadata.runId === runId);
-    return run ? this.materializeRun(run) : null;
+  private updateStoredRunV5Finalization(
+    run: StoredRunV5,
+    session: WorkbenchSessionState,
+    humanFinalization?: HumanFinalizationV5
+  ): StoredRunV5 {
+    const omitFinalization = (value: WorkbenchSessionState) => {
+      const {
+        finalizationStatus: _finalizationStatus,
+        approvalCommitHash: _approvalCommitHash,
+        isHumanAugmented: _isHumanAugmented,
+        rollbackResult: _rollbackResult,
+        finalPatch: _finalPatch,
+        ...autonomousHistory
+      } = value;
+      return autonomousHistory;
+    };
+
+    if (
+      !isDeepStrictEqual(
+        omitFinalization(run.session),
+        omitFinalization(session)
+      )
+    ) {
+      throw new Error(
+        `L'aggiornamento del run V5 ${run.metadata.runId} ` +
+        'non può modificare la storia autonoma.'
+      );
+    }
+
+    const observedHumanFinalization = humanFinalization ?? run.humanFinalization;
+    if (run.humanFinalization !== undefined &&
+        !isDeepStrictEqual(run.humanFinalization, observedHumanFinalization)) {
+      throw new Error('La provenance della finalizzazione umana già registrata è immutabile.');
+    }
+    let candidates = run.candidates;
+    if (session.isHumanAugmented === true && observedHumanFinalization === undefined) {
+      if (session.finalizationStatus === 'NOT_FINALIZED') {
+        throw new Error(
+          `Il run V5 ${run.metadata.runId} non può registrare ` +
+          'provenance Human-Augmented prima della finalizzazione.'
+        );
+      }
+      if (session.finalPatch === undefined) {
+        throw new Error(
+          `Il run V5 ${run.metadata.runId} dichiara Human-Augmented ` +
+          'senza una patch finale.'
+        );
+      }
+
+      const humanPatch = session.finalPatch;
+      const finalCandidateOrdinal =
+        run.semanticIterations.at(-1)?.candidateOrdinal;
+      let humanOverrideRecorded = false;
+      candidates = run.candidates.map((candidate) => {
+        if (
+          candidate.candidateOrdinal !== finalCandidateOrdinal
+        ) {
+          return candidate;
+        }
+        humanOverrideRecorded = true;
+        return {
+          ...candidate,
+          patch: {
+            ...candidate.patch,
+            humanOverride: {
+                patch: humanPatch,
+                patchHash: PATCH_HASH_V1(humanPatch)
+            }
+          }
+        };
+      });
+
+      if (!humanOverrideRecorded) {
+        throw new Error(
+          `Il run V5 ${run.metadata.runId} non contiene ` +
+          'il candidato autonomo cui associare l’override umano.'
+        );
+      }
+    }
+
+    const updated: StoredRunV5 = {
+      ...run,
+      candidates,
+      ...(observedHumanFinalization === undefined
+        ? {} : { humanFinalization: observedHumanFinalization }),
+      session: {
+        ...run.session,
+        finalizationStatus: session.finalizationStatus,
+        ...(session.approvalCommitHash === undefined
+          ? {}
+          : { approvalCommitHash: session.approvalCommitHash }),
+        isHumanAugmented: session.isHumanAugmented ?? false,
+        ...(session.rollbackResult === undefined
+          ? {}
+          : { rollbackResult: session.rollbackResult }),
+        ...(session.finalPatch === undefined
+          ? {}
+          : { finalPatch: session.finalPatch })
+      }
+    };
+
+    assertStoredRunV5Invariants(updated);
+    return updated;
   }
 
-  public async listRuns(filters: RunHistoryFilters = {}): Promise<RunSummary[]> {
-    const runs = (await this.readRuns()).map((run) => this.materializeRun(run));
+  public async getRun(runId: string): Promise<StoredRun | null> {
+    if (!/^[a-f0-9-]{36}$/i.test(runId)) return null;
+    const entries = await this.readStoredRuns();
+    const run = entries.find((entry) => entry.metadata.runId === runId);
+    if (!run || run.schemaVersion === 5) {
+      return run ?? null;
+    }
+    return this.materializeRun(run);
+  }
+
+  public async listRuns(filters: RunHistoryFilters = {}, onReadError?: (error: ArtifactReadError) => void): Promise<RunSummary[]> {
+    const runs = await this.readRuns(onReadError);
     return runs
       .filter((run) => !filters.mode || run.metadata.mode === filters.mode)
       .filter((run) => !filters.category || run.metadata.category === filters.category)
-      .filter((run) => !filters.modelName || run.metadata.modelName === filters.modelName)
+      .filter((run) => !filters.runtime || runtimeForStoredRun(run) === filters.runtime)
       .map((run) => this.toSummary(run))
-      .sort((left, right) => right.metadata.timestamp.localeCompare(left.metadata.timestamp));
+      .filter((run) => !filters.modelName || run.metadata.modelName === filters.modelName)
+      .sort((left, right) => right.metadata.timestamp.localeCompare(left.metadata.timestamp) ||
+        left.metadata.runId.localeCompare(right.metadata.runId));
   }
 
-  public async getAggregatedMetrics(filters: RunHistoryFilters = {}): Promise<AggregatedMetricsReport> {
-    const runs = (await this.readRuns())
-      .map((run) => this.materializeRun(run))
+  public async getAggregatedMetrics(filters: RunHistoryFilters = {}, onReadError?: (error: ArtifactReadError) => void): Promise<AggregatedMetricsReport> {
+    const allStoredRuns = await this.readRuns(onReadError);
+    const storedRuns = allStoredRuns
+      .filter((run) => !filters.mode || run.metadata.mode === filters.mode)
       .filter((run) => !filters.category || run.metadata.category === filters.category)
+      .filter((run) => !filters.runtime || runtimeForStoredRun(run) === filters.runtime);
+    const runs = storedRuns
+      .map((run) => this.toSummary(run))
       .filter((run) => !filters.modelName || run.metadata.modelName === filters.modelName);
-    const summaries = runs.map((run) => this.toSummary(run));
+    const summaries = runs.sort((left, right) => left.metadata.timestamp.localeCompare(right.metadata.timestamp) ||
+      left.metadata.runId.localeCompare(right.metadata.runId));
     const baseline = summaries.filter((run) => run.metadata.mode === 'BASELINE');
     const multiAgent = summaries.filter((run) => run.metadata.mode === 'MULTI_AGENT');
-    const pairedTasks = this.buildPairs(baseline, multiAgent);
+    const pairedTasks = this.buildPairs(
+      baseline.filter((run) => run.schemaVersion !== 5),
+      multiAgent.filter((run) => run.schemaVersion !== 5)
+    );
     const eligibleRecoveryPairs = pairedTasks.filter((pair) => pair.baseline.metadata.autonomousStatus === 'UNRESOLVED');
     const infrastructureExcludedPairs = pairedTasks.filter((pair) => pair.baseline.metadata.autonomousStatus === 'INFRASTRUCTURE_ERROR');
     const otherFailureExcludedPairs = pairedTasks.filter((pair) => pair.baseline.metadata.autonomousStatus === 'FAILED');
@@ -411,8 +792,7 @@ export class TelemetryStorage {
     const autonomousRecoveryOtherFailureExcludedPairs = otherFailureExcludedPairs.length;
     const baselineFailuresInPairs = autonomousRecoveryEligiblePairs;
 
-    const approvedRuns = summaries.filter((run) => run.metadata.finalizationStatus === 'APPROVED');
-    const verifiedRuns = summaries.filter((run) => run.metrics.candidateVerified);
+    const analytics = aggregateAnalytics(summaries);
 
     const comparableOracleDurationRuns =
       summaries.filter(
@@ -429,9 +809,39 @@ export class TelemetryStorage {
         (run) =>
           !run.metrics.oracleDurationComparable
       ).length;
+    const storedV5RuntimeByRunId = new Map<string, AnalyticsRuntime[]>();
+    for (const run of allStoredRuns) {
+      if (run.schemaVersion !== 5) continue;
+      const runtimes = storedV5RuntimeByRunId.get(run.metadata.runId) ?? [];
+      runtimes.push(runtimeForStoredRun(run));
+      storedV5RuntimeByRunId.set(run.metadata.runId, runtimes);
+    }
+    const runtimeEligiblePairRunIds = filters.runtime
+      ? new Set(buildAuthoritativePairs(allStoredRuns.filter((run) => run.schemaVersion === 5))
+        .filter((group) => group.members.every((member) => {
+          const runtimes = storedV5RuntimeByRunId.get(member.runId);
+          return runtimes !== undefined && runtimes.length > 0 &&
+            runtimes.every((runtime) => runtime === filters.runtime);
+        }))
+        .flatMap((group) => group.members.map((member) => member.runId)))
+      : null;
     return {
-      generatedAt: new Date().toISOString(),
+      authoritativePairing: aggregateAuthoritativePairing(storedRuns.flatMap((run) => {
+        if (run.schemaVersion !== 5 || filters.modelName && run.experimentProfile.modelConfig.modelName !== filters.modelName) return [];
+        if (runtimeEligiblePairRunIds && !runtimeEligiblePairRunIds.has(run.metadata.runId)) return [];
+        const summary = this.toSummary(run);
+        if (!summary.analytics) throw new Error('Validated V5 is missing its normalized analytics view.');
+        return [{ run, analytics: summary.analytics }];
+      })),
+      legacyPairingKind: 'LEGACY_HEURISTIC',
+      generatedAt: summaries.at(-1)?.metadata.timestamp ?? null,
       totalRuns: summaries.length,
+      analytics,
+      comparison: {
+        kind: 'UNPAIRED',
+        v5Pairing: 'DEFERRED_PHASE_13',
+        modes: { BASELINE: aggregateAnalytics(baseline, true), MULTI_AGENT: aggregateAnalytics(multiAgent, true) }
+      },
       modes: {
         BASELINE: this.aggregateMode(baseline),
         MULTI_AGENT: this.aggregateMode(multiAgent)
@@ -441,7 +851,7 @@ export class TelemetryStorage {
       autonomousRecoveryInfrastructureExcludedPairs,
       autonomousRecoveryOtherFailureExcludedPairs,
       baselineFailuresInPairs,
-      averageTokensPerVerifiedRun: this.averageNullable(verifiedRuns.map((run) => run.metrics.totalTokens)),
+      averageTokensPerVerifiedRun: analytics.metrics.verifiedTokens.value,
       averageOracleDurationMs:
         this.averageNullable(
           comparableOracleDurationRuns.map(
@@ -471,15 +881,13 @@ export class TelemetryStorage {
           )
         ),
       pairedTasks,
-      humanOverrideRatePct: approvedRuns.length === 0
-        ? null
-        : (approvedRuns.filter((run) => run.metadata.isHumanAugmented).length / approvedRuns.length) * 100
+      humanOverrideRatePct: analytics.approvedHumanAugmented.value
     };
   }
 
   public async compareTask(
     taskId: string,
-    filters: Pick<RunHistoryFilters, 'category' | 'modelName'> & {
+    filters: Pick<RunHistoryFilters, 'category' | 'modelName' | 'runtime'> & {
       readonly apiBaseUrl?: string;
       readonly seed?: number;
       readonly temperature?: number;
@@ -505,8 +913,8 @@ export class TelemetryStorage {
       )
     );
     const pairs = this.buildPairs(
-      runs.filter((run) => run.metadata.mode === 'BASELINE'),
-      runs.filter((run) => run.metadata.mode === 'MULTI_AGENT')
+      runs.filter((run) => run.schemaVersion !== 5 && run.metadata.mode === 'BASELINE'),
+      runs.filter((run) => run.schemaVersion !== 5 && run.metadata.mode === 'MULTI_AGENT')
     );
     const latestPair = pairs.sort((left, right) =>
       right.multiAgent.metadata.timestamp.localeCompare(left.multiAgent.metadata.timestamp)
@@ -516,7 +924,38 @@ export class TelemetryStorage {
       : { baseline: null, multiAgent: null };
   }
 
-  private async readRuns(): Promise<StoredRun[]> {
+  private async readRuns(onReadError?: (error: ArtifactReadError) => void): Promise<StoredRun[]> {
+    let names: string[];
+    try {
+      names = await fs.readdir(this.storageDirectory);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+    const runs: StoredRun[] = [];
+    for (const file of names.filter((name) => name.endsWith('.json')).sort()) {
+      try {
+        const parsed: unknown = JSON.parse(await fs.readFile(path.join(this.storageDirectory, file), 'utf8'));
+        let run: StoredRun;
+        if (typeof parsed === 'object' && parsed !== null && 'schemaVersion' in parsed && parsed.schemaVersion === 5) {
+          run = parseStoredRunV5(parsed);
+        } else if (this.isLegacyStoredRun(parsed)) {
+          run = parsed;
+        } else {
+          throw new Error('Artifact does not match a supported stored-run schema.');
+        }
+        this.toSummary(run);
+        runs.push(run);
+      } catch (error: unknown) {
+        const diagnostic = { file, message: error instanceof Error ? error.message : String(error) };
+        if (onReadError) onReadError(diagnostic);
+        else console.error('[ArtifactHistoryError]', diagnostic);
+      }
+    }
+    return runs;
+  }
+
+  private async readStoredRuns(): Promise<StoredRun[]> {
     let names: string[];
     try {
       names = await fs.readdir(this.storageDirectory);
@@ -530,7 +969,16 @@ export class TelemetryStorage {
       const fullPath = path.join(this.storageDirectory, name);
       const text = await fs.readFile(fullPath, 'utf8');
       const parsed: unknown = JSON.parse(text);
-      if (this.isStoredRun(parsed)) runs.push(parsed);
+      if (
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        'schemaVersion' in parsed &&
+        parsed.schemaVersion === 5
+      ) {
+        runs.push(parseStoredRunV5(parsed));
+      } else if (this.isLegacyStoredRun(parsed)) {
+        runs.push(parsed);
+      }
     }
     return runs;
   }
@@ -551,9 +999,9 @@ export class TelemetryStorage {
     );
   }
 
-  private isStoredRun(
+  private isLegacyStoredRun(
     value: unknown
-  ): value is StoredRun {
+  ): value is LegacyStoredRun {
     if (
       typeof value !== 'object' ||
       value === null
@@ -562,7 +1010,7 @@ export class TelemetryStorage {
     }
 
     const candidate =
-      value as Partial<StoredRun>;
+      value as Partial<LegacyStoredRun>;
 
     const schemaVersionValid =
       candidate.schemaVersion === 1 ||
@@ -634,8 +1082,8 @@ export class TelemetryStorage {
   }
 
   private materializeRun(
-    run: StoredRun
-  ): StoredRun {
+    run: LegacyStoredRun
+  ): LegacyStoredRun {
     if (
       run.schemaVersion === 2 ||
       run.schemaVersion === 3 ||
@@ -714,7 +1162,9 @@ export class TelemetryStorage {
     };
   }
 
-  private toSummary(run: StoredRun): RunSummary {
+  private toSummary(input: StoredRun): RunSummary {
+    const run = input.schemaVersion === 5 ? input : this.materializeRun(input);
+    const targetSources = analyticsTargetSources(run);
     const finalIteration = run.session.iterations.at(-1);
     const report = finalIteration?.verification.testReport;
     const processLines = run.session.iterations.reduce(
@@ -733,10 +1183,12 @@ export class TelemetryStorage {
     const finalPatchChanges = finalIteration?.patchChanges ?? this.countPatchLines(finalIteration?.patchDiff ?? '');
 
     const findings = finalIteration?.verification.sastFindings ?? [];
-    const processGrounding = run.session.iterations.reduce(
+    const processGrounding = targetSources === null
+      ? { hunks: null, ungroundedHunks: null, oldSideLines: null, ungroundedLines: null }
+      : run.session.iterations.reduce(
       (totals, iteration) => {
         const measured = iteration.patchDiff
-          ? measurePatchGrounding(iteration.patchDiff, run.targetSources)
+          ? measurePatchGrounding(iteration.patchDiff, targetSources)
           : { hunks: 0, ungroundedHunks: 0, oldSideLines: 0, ungroundedLines: 0 };
         return {
           hunks: totals.hunks + measured.hunks,
@@ -748,7 +1200,9 @@ export class TelemetryStorage {
       { hunks: 0, ungroundedHunks: 0, oldSideLines: 0, ungroundedLines: 0 }
     );
     const finalPatchDiff = finalIteration?.patchDiff ?? '';
-    const finalGrounding = finalPatchDiff.length > 0 ? measurePatchGrounding(finalPatchDiff, run.targetSources) :
+    const finalGrounding = targetSources === null
+      ? { hunks: null, ungroundedHunks: null, oldSideLines: null, ungroundedLines: null }
+      : finalPatchDiff.length > 0 ? measurePatchGrounding(finalPatchDiff, targetSources) :
       { hunks: 0, ungroundedHunks: 0, oldSideLines: 0, ungroundedLines: 0 };
     const totalTests = report?.totalTests ?? 0;
     const cumulativeTelemetry = run.session.cumulativeTelemetry;
@@ -769,11 +1223,12 @@ export class TelemetryStorage {
         }
       };
 
-    const metadata = run.metadata;
+    const metadata = run.schemaVersion === 5 ? v5AnalyticsMetadata(run) : run.metadata;
     const currentSchemaObserved =
       run.schemaVersion === 2 ||
       run.schemaVersion === 3 ||
-      run.schemaVersion === 4;
+      run.schemaVersion === 4 ||
+      run.schemaVersion === 5;
 
     const inferenceTimeoutObserved =
       currentSchemaObserved;
@@ -787,14 +1242,13 @@ export class TelemetryStorage {
       cumulativeTelemetry.oracleDurationMs !== null;
 
 
-    return {
+    const summary: RunSummary = {
+      runtime: runtimeForStoredRun(run),
       metadata,
       fixtureId:
         run.schemaVersion === 1
           ? null
-          : run.experimentProfile
-            .fixture
-            .id,
+          : run.schemaVersion === 5 ? run.experimentProfile.fixture.fixtureId : run.experimentProfile.fixture.id,
       comparability: {
         inferenceTimeoutObserved,
         agentUsageObserved
@@ -831,39 +1285,19 @@ export class TelemetryStorage {
           processGrounding,
 
         processUngroundedOldSideLineRatePct:
-          processGrounding.oldSideLines > 0
-            ? (
-              processGrounding.ungroundedLines /
-              processGrounding.oldSideLines
-            ) * 100
-            : null,
+          ratio(processGrounding.ungroundedLines, processGrounding.oldSideLines),
 
         processUngroundedHunkRatePct:
-          processGrounding.hunks > 0
-            ? (
-              processGrounding.ungroundedHunks /
-              processGrounding.hunks
-            ) * 100
-            : null,
+          ratio(processGrounding.ungroundedHunks, processGrounding.hunks),
 
         finalPatchGrounding:
           finalGrounding,
 
         finalUngroundedOldSideLineRatePct:
-          finalGrounding.oldSideLines > 0
-            ? (
-              finalGrounding.ungroundedLines /
-              finalGrounding.oldSideLines
-            ) * 100
-            : null,
+          ratio(finalGrounding.ungroundedLines, finalGrounding.oldSideLines),
 
         finalUngroundedHunkRatePct:
-          finalGrounding.hunks > 0
-            ? (
-              finalGrounding.ungroundedHunks /
-              finalGrounding.hunks
-            ) * 100
-            : null,
+          ratio(finalGrounding.ungroundedHunks, finalGrounding.hunks),
 
         patchFlappingDetected:
           run.session.iterations.some(
@@ -931,6 +1365,7 @@ export class TelemetryStorage {
         oracleDurationComparable
       }
     };
+    return normalizeAnalyticsSummary(run, summary);
   }
 
   private normalizeLegacyV1(run: StoredRunV1): StoredRunV1 {
@@ -1158,11 +1593,17 @@ export class TelemetryStorage {
   private aggregateMode(
     runs: readonly RunSummary[]
   ): ModeAggregateMetrics {
+    return aggregateAnalyticsMode(runs, this.aggregateLegacyMode(runs));
+  }
+
+  private aggregateLegacyMode(
+    runs: readonly RunSummary[]
+  ): ModeAggregateMetrics {
     const pooledRate = (
       numerator: number,
       denominator: number
     ): number | null =>
-      denominator > 0
+      Number.isFinite(numerator) && Number.isFinite(denominator) && denominator > 0
         ? (numerator / denominator) * 100
         : null;
 
@@ -1355,83 +1796,15 @@ export class TelemetryStorage {
         ),
 
       processUngroundedOldSideLineRatePct:
-        pooledRate(
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .processPatchGrounding
-                .ungroundedLines,
-            0
-          ),
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .processPatchGrounding
-                .oldSideLines,
-            0
-          )
-        ),
+        pooledGrounding(runs, 'process', 'lines').value,
       processUngroundedHunkRatePct:
-        pooledRate(
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .processPatchGrounding
-                .ungroundedHunks,
-            0
-          ),
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .processPatchGrounding
-                .hunks,
-            0
-          )
-        ),
+        pooledGrounding(runs, 'process', 'hunks').value,
 
       finalUngroundedOldSideLineRatePct:
-        pooledRate(
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .finalPatchGrounding
-                .ungroundedLines,
-            0
-          ),
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .finalPatchGrounding
-                .oldSideLines,
-            0
-          )
-        ),
+        pooledGrounding(runs, 'final', 'lines').value,
 
       finalUngroundedHunkRatePct:
-        pooledRate(
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .finalPatchGrounding
-                .ungroundedHunks,
-            0
-          ),
-          runs.reduce(
-            (sum, run) =>
-              sum +
-              run.metrics
-                .finalPatchGrounding
-                .hunks,
-            0
-          )
-        ),
+        pooledGrounding(runs, 'final', 'hunks').value,
 
       convergenceDistribution:
         distribution,
@@ -1500,13 +1873,18 @@ export class TelemetryStorage {
         run.metadata.inferenceTimeoutMs
       ].join('\0');
       const current = latest.get(key);
-      if (!current || current.metadata.timestamp < run.metadata.timestamp) latest.set(key, run);
+      if (!current || current.metadata.timestamp < run.metadata.timestamp ||
+          (current.metadata.timestamp === run.metadata.timestamp && current.metadata.runId < run.metadata.runId)) latest.set(key, run);
     }
     return latest;
   }
 
-  private average(values: readonly number[]): number | null {
-    return values.length === 0 ? null : values.reduce((total, value) => total + value, 0) / values.length;
+  private average(values: readonly (number | null)[]): number | null {
+    const observed = values.filter((value): value is number =>
+      value !== null && Number.isFinite(value) && value >= 0);
+    if (observed.length === 0) return null;
+    const result = observed.reduce((total, value) => total + value / observed.length, 0);
+    return Number.isFinite(result) ? result : null;
   }
 
   private averageNullable(values: readonly (number | null)[]): number | null {

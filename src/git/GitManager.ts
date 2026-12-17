@@ -7,6 +7,8 @@ import type { ExperimentCategory } from '../types/analytics.js';
 import type { OracleResult, RollbackResult } from '../types/domain.js';
 import { applyHunksToContent, normalizeRejectedDiff, ParsedFileDiff, parseFileDiffs, validatePatchStructure } from './UnifiedDiff.js';
 import { resolveRepositoryPath } from '../security/RepositoryPathPolicy.js';
+import { PATCH_HASH_V1 } from '../types/experimentV5.js';
+import type { PatchStructureValidation } from './UnifiedDiff.js';
 
 
 const execFileAsync = promisify(execFile);
@@ -15,6 +17,14 @@ export type PatchApplyMode =
   | 'GIT'
   | 'FUZZY'
   | 'NOT_APPLICABLE';
+
+type GitPatchPolicy = 'COMPATIBILITY' | 'CANONICAL';
+
+export class CanonicalPatchApplicabilityError extends Error {}
+
+const canonicalGitApplyArgs = [
+  '-c', 'apply.ignoreWhitespace=no', 'apply', '-p1', '--unidiff-zero', '--whitespace=nowarn'
+] as const;
 
 export interface PatchScope {
   readonly category: ExperimentCategory;
@@ -69,8 +79,7 @@ export class GitManager {
   ) { }
 
   public computePatchHash(unifiedDiff: string): string {
-    const normalizedDiff = unifiedDiff.replace(/\r\n/g, '\n').trim();
-    return crypto.createHash('sha256').update(normalizedDiff).digest('hex');
+    return PATCH_HASH_V1(unifiedDiff);
   }
 
   public async normalizeRejectedPatch(unifiedDiff: string, scope: PatchScope): Promise<string | null> {
@@ -179,11 +188,50 @@ export class GitManager {
     return normalization.diffText;
   }
 
-  public async evaluateApplicability(unifiedDiff: string, scope: PatchScope, required: boolean): Promise<OracleResult<'APPLICABILITY'>> {
+  public async evaluateApplicability(unifiedDiff: string, scope: PatchScope, required: boolean, policy: GitPatchPolicy = 'COMPATIBILITY'): Promise<OracleResult<'APPLICABILITY'>> {
+    return this.evaluateApplicabilityWithValidation(
+      unifiedDiff,
+      scope,
+      required,
+      undefined,
+      policy
+    );
+  }
+
+  public async evaluateApplicabilityWithStructure(
+    unifiedDiff: string,
+    scope: PatchScope,
+    required: boolean,
+    onStructureValidated?: (validation: PatchStructureValidation) => void
+  ): Promise<{
+    readonly result: OracleResult<'APPLICABILITY'>;
+    readonly structuralViolations: PatchStructureValidation['violations'];
+  }> {
+    const structureValidation = validatePatchStructure(unifiedDiff);
+    onStructureValidated?.(structureValidation);
+    const result = await this.evaluateApplicabilityWithValidation(
+      unifiedDiff,
+      scope,
+      required,
+      structureValidation
+    );
+    return {
+      result,
+      structuralViolations: structureValidation.violations
+    };
+  }
+
+  private async evaluateApplicabilityWithValidation(
+    unifiedDiff: string,
+    scope: PatchScope,
+    required: boolean,
+    structureValidation: PatchStructureValidation | undefined,
+    policy: GitPatchPolicy = 'COMPATIBILITY'
+  ): Promise<OracleResult<'APPLICABILITY'>> {
     const startedAt = performance.now();
     const patchHash = this.computePatchHash(unifiedDiff);
     try {
-      this.validatePatchScope(unifiedDiff, scope);
+      await this.validatePatchForApplication(unifiedDiff, scope, policy, structureValidation);
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       return {
@@ -200,7 +248,7 @@ export class GitManager {
       };
     }
 
-    const gitProbe = await this.probeGitApplicability(unifiedDiff);
+    const gitProbe = await this.probeGitApplicability(unifiedDiff, policy);
     if (gitProbe.applicable) {
       return {
         oracle: 'APPLICABILITY',
@@ -212,6 +260,18 @@ export class GitManager {
           applyMode: 'GIT',
           patchHash
         }
+      };
+    }
+
+    if (policy === 'CANONICAL') {
+      const reason = gitProbe.executionError ?? 'Git ha rifiutato la patch canonica senza corrispondenza esatta.';
+      return {
+        oracle: 'APPLICABILITY',
+        status: gitProbe.executionError ? 'EXECUTION_ERROR' : 'FAIL',
+        required,
+        durationMs: performance.now() - startedAt,
+        summary: reason,
+        evidence: { applyMode: 'NOT_APPLICABLE', patchHash, reason }
       };
     }
 
@@ -281,11 +341,14 @@ export class GitManager {
     };
   }
 
-  public async applyPatch(unifiedDiff: string, scope: PatchScope, expectedMode: Exclude<PatchApplyMode, 'NOT_APPLICABLE'>): Promise<Exclude<PatchApplyMode, 'NOT_APPLICABLE'>> {
-    this.validatePatchScope(unifiedDiff, scope);
+  public async applyPatch(unifiedDiff: string, scope: PatchScope, expectedMode: Exclude<PatchApplyMode, 'NOT_APPLICABLE'>, policy: GitPatchPolicy = 'COMPATIBILITY'): Promise<Exclude<PatchApplyMode, 'NOT_APPLICABLE'>> {
+    await this.validatePatchForApplication(unifiedDiff, scope, policy);
     if (expectedMode === 'GIT') {
-      await this.applyWithGit(unifiedDiff);
+      await this.applyWithGit(unifiedDiff, policy);
       return 'GIT';
+    }
+    if (policy === 'CANONICAL') {
+      throw new CanonicalPatchApplicabilityError('La patch canonica richiede applicabilità Git.');
     }
     const applied = await this.applyFuzzy(unifiedDiff);
     if (!applied) {
@@ -294,8 +357,46 @@ export class GitManager {
     return 'FUZZY';
   }
 
-  private validatePatchScope(unifiedDiff: string, scope: PatchScope): void {
-    const structureValidation = validatePatchStructure(unifiedDiff);
+  private async validatePatchForApplication(
+    unifiedDiff: string,
+    scope: PatchScope,
+    policy: GitPatchPolicy,
+    structureValidation?: PatchStructureValidation
+  ): Promise<void> {
+    const eofChecks: { file: string; oldStart: number; oldSuffix: Buffer }[] = [];
+    if (policy === 'CANONICAL' && scope.category === 'REPAIR') {
+      structureValidation = validatePatchStructure(unifiedDiff, (file, oldStart, oldSuffix) => {
+        eofChecks.push({ file, oldStart, oldSuffix });
+      });
+    }
+    this.validatePatchScope(unifiedDiff, scope, structureValidation);
+    await this.validateCreateTargets(unifiedDiff, scope);
+
+    for (const { file, oldStart, oldSuffix } of eofChecks) {
+      const { absolutePath } = await resolveRepositoryPath({
+        repositoryRoot: this.repoRoot,
+        relativePath: file
+      });
+      const source = await fs.readFile(absolutePath);
+      let start = 0;
+      for (let line = 1; line < oldStart && start >= 0; line++) {
+        const newline = source.indexOf(0x0a, start);
+        start = newline === -1 ? -1 : newline + 1;
+      }
+      if (start < 0 || start >= source.length || !source.subarray(start).equals(oldSuffix)) {
+        throw new CanonicalPatchApplicabilityError(
+          `La sostituzione di fine file non corrisponde esattamente al contenuto originale di ${file}.`
+        );
+      }
+    }
+  }
+
+  private validatePatchScope(
+    unifiedDiff: string,
+    scope: PatchScope,
+    structureValidation: PatchStructureValidation =
+      validatePatchStructure(unifiedDiff)
+  ): void {
     if (!structureValidation.valid) {
       const details = structureValidation.violations.map((violation) => {
         const location = [
@@ -321,13 +422,13 @@ export class GitManager {
 
     const targetFiles = new Set(
       scope.targetFiles.map((file) =>
-        this.normalizeRelativePath(file)
+        this.normalizeScopePath(file, scope.category)
       )
     );
 
     const testFiles = new Set(
       scope.testFiles.map((file) =>
-        this.normalizeRelativePath(file)
+        this.normalizeScopePath(file, scope.category)
       )
     );
 
@@ -362,9 +463,12 @@ export class GitManager {
 
     for (const fileDiff of fileDiffs) {
       const targetPath =
-        this.normalizeRelativePath(fileDiff.file);
+        this.normalizeScopePath(fileDiff.file, scope.category);
 
       this.assertPathInsideRepository(targetPath);
+      if (scope.category === 'CREATE') {
+        this.assertCreateGitHeader(fileDiff);
+      }
 
       if (testFiles.has(targetPath)) {
         throw new Error(
@@ -373,11 +477,11 @@ export class GitManager {
       }
 
       if (
-        scope.category === 'REPAIR' &&
+        (scope.category === 'REPAIR' || scope.category === 'CREATE') &&
         !targetFiles.has(targetPath)
       ) {
         throw new Error(
-          `REPAIR non può modificare file non dichiarati come target: ${targetPath}`
+          `${scope.category} non può modificare o creare file non dichiarati come target: ${targetPath}`
         );
       }
     }
@@ -399,7 +503,7 @@ export class GitManager {
       new Set(
         scope.targetFiles.map(
           (file) =>
-            this.normalizeRelativePath(file)
+            this.normalizeScopePath(file, scope.category)
         )
       );
 
@@ -407,7 +511,7 @@ export class GitManager {
       new Set(
         scope.testFiles.map(
           (file) =>
-            this.normalizeRelativePath(file)
+            this.normalizeScopePath(file, scope.category)
         )
       );
 
@@ -463,13 +567,17 @@ export class GitManager {
 
     for (const fileDiff of fileDiffs) {
       const targetPath =
-        this.normalizeRelativePath(
-          fileDiff.file
+        this.normalizeScopePath(
+          fileDiff.file,
+          scope.category
         );
 
       this.assertPathInsideRepository(
         targetPath
       );
+      if (scope.category === 'CREATE') {
+        this.assertCreateGitHeader(fileDiff);
+      }
 
       if (testFiles.has(targetPath)) {
         throw new Error(
@@ -480,14 +588,209 @@ export class GitManager {
       }
 
       if (
-        scope.category === 'REPAIR' &&
+        (scope.category === 'REPAIR' || scope.category === 'CREATE') &&
         !targetFiles.has(targetPath)
       ) {
         throw new Error(
-          `REPAIR non può modificare file ` +
-          `non dichiarati come target: ` +
-          `${targetPath}`
+          `${scope.category} non può modificare o creare file ` +
+          `non dichiarati come target: ${targetPath}`
         );
+      }
+    }
+
+    if (scope.category === 'CREATE') {
+      this.assertGitHeaderCount(unifiedDiff, fileDiffs.length);
+    }
+  }
+
+  private normalizeScopePath(
+    filePath: string,
+    category: ExperimentCategory
+  ): string {
+    if (category !== 'CREATE') {
+      return this.normalizeRelativePath(filePath);
+    }
+
+    const normalized = path.posix.normalize(
+      filePath.replaceAll('\\', '/').trim()
+    );
+
+    return process.platform === 'win32'
+      ? normalized.toLowerCase()
+      : normalized;
+  }
+
+  private assertCreateGitHeader(
+    fileDiff: ParsedFileDiff
+  ): void {
+    if (!fileDiff.isNewFile || fileDiff.gitHeader === undefined) {
+      return;
+    }
+
+    const expectedHeader =
+      `diff --git a/${fileDiff.file} b/${fileDiff.file}`;
+
+    if (fileDiff.gitHeader === expectedHeader) {
+      return;
+    }
+
+    const headerPaths =
+      this.parseGitHeaderPaths(fileDiff.gitHeader);
+    if (
+      !headerPaths ||
+      !headerPaths[0].startsWith('a/') ||
+      !headerPaths[1].startsWith('b/') ||
+      this.normalizeScopePath(
+        headerPaths[0].substring(2),
+        'CREATE'
+      ) !== this.normalizeScopePath(fileDiff.file, 'CREATE') ||
+      this.normalizeScopePath(
+        headerPaths[1].substring(2),
+        'CREATE'
+      ) !== this.normalizeScopePath(fileDiff.file, 'CREATE')
+    ) {
+      throw new Error(
+        `L'header Git della creazione non corrisponde al nuovo path: ${fileDiff.file}`
+      );
+    }
+  }
+
+  private parseGitHeaderPaths(
+    header: string
+  ): readonly [string, string] | null {
+    const input = header.slice('diff --git '.length);
+    let cursor = 0;
+
+    const readPath = (): string | null => {
+      if (input[cursor] === '"') {
+        cursor++;
+        let value = '';
+        while (cursor < input.length) {
+          const character = input[cursor++]!;
+          if (character === '"') {
+            return value;
+          }
+          if (character !== '\\') {
+            value += character;
+            continue;
+          }
+
+          const escaped = input[cursor++];
+          if (escaped === undefined) {
+            return null;
+          }
+          const escapeValues: Readonly<Record<string, string>> = {
+            '"': '"',
+            '\\': '\\',
+            t: '\t',
+            n: '\n',
+            r: '\r'
+          };
+          if (escapeValues[escaped] !== undefined) {
+            value += escapeValues[escaped];
+            continue;
+          }
+          if (/[0-7]/.test(escaped)) {
+            const octalBytes: number[] = [];
+            let octal = escaped;
+            while (octal.length < 3 && /[0-7]/.test(input[cursor] ?? '')) {
+              octal += input[cursor++]!;
+            }
+            octalBytes.push(Number.parseInt(octal, 8));
+
+            while (
+              input[cursor] === '\\' &&
+              /[0-7]/.test(input[cursor + 1] ?? '')
+            ) {
+              cursor++;
+              octal = input[cursor++]!;
+              while (
+                octal.length < 3 &&
+                /[0-7]/.test(input[cursor] ?? '')
+              ) {
+                octal += input[cursor++]!;
+              }
+              octalBytes.push(Number.parseInt(octal, 8));
+            }
+            value += Buffer.from(octalBytes).toString('utf8');
+            continue;
+          }
+          return null;
+        }
+        return null;
+      }
+
+      const start = cursor;
+      while (cursor < input.length && input[cursor] !== ' ') {
+        cursor++;
+      }
+      return cursor === start ? null : input.slice(start, cursor);
+    };
+
+    const oldPath = readPath();
+    if (oldPath === null || input[cursor] !== ' ') {
+      return null;
+    }
+    cursor++;
+    const newPath = readPath();
+    if (newPath === null || input.slice(cursor).trim().length > 0) {
+      return null;
+    }
+    return [oldPath, newPath];
+  }
+
+  private assertGitHeaderCount(
+    unifiedDiff: string,
+    parsedFileCount: number
+  ): void {
+    const gitHeaderCount =
+      unifiedDiff
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .filter((line) => line.startsWith('diff --git '))
+        .length;
+
+    if (gitHeaderCount > 0 && gitHeaderCount !== parsedFileCount) {
+      throw new Error(
+        'Gli header diff --git non corrispondono alle sezioni file della patch.'
+      );
+    }
+  }
+
+  private async validateCreateTargets(
+    unifiedDiff: string,
+    scope: PatchScope
+  ): Promise<void> {
+    if (scope.category !== 'CREATE') {
+      return;
+    }
+
+    for (const fileDiff of parseFileDiffs(unifiedDiff)) {
+      const targetPath =
+        this.normalizeScopePath(fileDiff.file, scope.category);
+      const resolvedTarget =
+        await resolveRepositoryPath({
+          repositoryRoot: this.repoRoot,
+          relativePath: targetPath,
+          allowMissing: fileDiff.isNewFile
+        });
+
+      if (!fileDiff.isNewFile) {
+        continue;
+      }
+
+      try {
+        await fs.lstat(resolvedTarget.absolutePath);
+        throw new Error(
+          `CREATE non può sovrascrivere un file già esistente: ${targetPath}`
+        );
+      } catch (error: unknown) {
+        const fileError =
+          error as NodeJS.ErrnoException;
+
+        if (fileError.code !== 'ENOENT') {
+          throw error;
+        }
       }
     }
   }
@@ -574,14 +877,14 @@ export class GitManager {
     }
   }
 
-  private async probeGitApplicability(unifiedDiff: string): Promise<ApplicabilityProbe> {
+  private async probeGitApplicability(unifiedDiff: string, policy: GitPatchPolicy): Promise<ApplicabilityProbe> {
     const tempPatchPath = this.createTempPatchPath('check');
     try {
-      await this.writePatchFile(tempPatchPath, unifiedDiff);
+      await this.writePatchFile(tempPatchPath, unifiedDiff, policy);
       try {
         await execFileAsync(
           'git',
-          [
+          policy === 'CANONICAL' ? [...canonicalGitApplyArgs, '--check', tempPatchPath] : [
             'apply',
             '--check',
             '-p1',
@@ -627,13 +930,13 @@ export class GitManager {
     }
   }
 
-  private async applyWithGit(unifiedDiff: string): Promise<void> {
+  private async applyWithGit(unifiedDiff: string, policy: GitPatchPolicy): Promise<void> {
     const tempPatchPath = this.createTempPatchPath('apply');
     try {
-      await this.writePatchFile(tempPatchPath, unifiedDiff);
+      await this.writePatchFile(tempPatchPath, unifiedDiff, policy);
       await execFileAsync(
         'git',
-        [
+        policy === 'CANONICAL' ? [...canonicalGitApplyArgs, tempPatchPath] : [
           'apply',
           '-p1',
           '--unidiff-zero',
@@ -647,6 +950,9 @@ export class GitManager {
       );
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
+      if (policy === 'CANONICAL' && typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'number') {
+        throw new CanonicalPatchApplicabilityError(`Git ha rifiutato la patch canonica: ${message}`);
+      }
       throw new Error(`Errore durante l'applicazione della patch con Git: ${message}`);
     } finally {
       try {
@@ -662,9 +968,9 @@ export class GitManager {
     return path.join(this.repoRoot, `.tmp_${operation}_${uniqueSuffix}.patch`);
   }
 
-  private async writePatchFile(tempPatchPath: string, unifiedDiff: string): Promise<void> {
-    const normalizedDiff = unifiedDiff.replace(/\r\n/g, '\n').trim() + '\n';
-    await fs.writeFile(tempPatchPath, normalizedDiff, 'utf-8');
+  private async writePatchFile(tempPatchPath: string, unifiedDiff: string, policy: GitPatchPolicy): Promise<void> {
+    const patch = policy === 'CANONICAL' ? unifiedDiff : unifiedDiff.replace(/\r\n/g, '\n').trim() + '\n';
+    await fs.writeFile(tempPatchPath, patch, 'utf-8');
   }
 
   private async applyFuzzy(
@@ -809,9 +1115,9 @@ export class GitManager {
       }
 
       const normalizedPath =
-        this.normalizeRelativePath(
-          file
-        );
+        fileDiff.isNewFile
+          ? this.normalizeScopePath(file, 'CREATE')
+          : this.normalizeRelativePath(file);
       this.assertPathInsideRepository(
         normalizedPath
       );
@@ -849,6 +1155,21 @@ export class GitManager {
 
         return null;
       }
+
+      if (fileDiff.isNewFile) {
+        try {
+          await fs.lstat(resolvedTarget.absolutePath);
+          return null;
+        } catch (error: unknown) {
+          const fileError =
+            error as NodeJS.ErrnoException;
+
+          if (fileError.code !== 'ENOENT') {
+            throw error;
+          }
+        }
+      }
+
       let currentContent =
         updates.get(
           resolvedTarget.relativePath
@@ -1158,8 +1479,10 @@ export class GitManager {
       'git',
       [
         'commit',
+        ...(files && files.length > 0 ? ['--only'] : []),
         '-m',
-        message
+        message,
+        ...(files && files.length > 0 ? ['--', ...files] : [])
       ],
       {
         cwd: this.repoRoot

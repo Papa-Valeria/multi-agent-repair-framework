@@ -10,6 +10,10 @@ import {
 } from '../src/orchestration/RefinementFSM.js';
 
 import {
+    CoderModelInvocationError
+} from '../src/agents/CoderAgent.js';
+
+import {
     TelemetryTracker
 } from '../src/telemetry/TelemetryTracker.js';
 
@@ -18,6 +22,9 @@ import type {
     FunctionalTestOracleConfig,
     OracleResult
 } from '../src/types/domain.js';
+import {
+    PATCH_HASH_V1
+} from '../src/types/experimentV5.js';
 
 import type {
     InitialContextParams,
@@ -107,6 +114,14 @@ const functionalTestConfig:
     }
 };
 
+const testPatch = [
+    '--- a/service.py',
+    '+++ b/service.py',
+    '@@ -1 +1 @@',
+    '-old',
+    '+new'
+].join('\n');
+
 function params():
     InitialContextParams {
     return {
@@ -137,7 +152,9 @@ function params():
     };
 }
 
-function applicabilityPass():
+function applicabilityPass(
+    patchDiff: string
+):
     OracleResult<'APPLICABILITY'> {
     return {
         oracle: 'APPLICABILITY',
@@ -147,7 +164,7 @@ function applicabilityPass():
         summary: 'Patch applicabile.',
         evidence: {
             applyMode: 'GIT',
-            patchHash: 'patch-hash'
+            patchHash: PATCH_HASH_V1(patchDiff)
         }
     };
 }
@@ -173,7 +190,9 @@ function buildPass():
             exitCode: 0,
             timedOut: false,
             stdout: '',
-            stderr: ''
+            stderr: '',
+            stdoutTruncated: false,
+            stderrTruncated: false
         }
     };
 }
@@ -259,6 +278,8 @@ function functionalPass():
                 stderr: '',
                 rawStdout: '1 passed',
                 rawStderr: '',
+                stdoutTruncated: false,
+                stderrTruncated: false,
                 executionDurationMs: 1
             }
         }
@@ -279,13 +300,13 @@ function gitMock():
             ),
 
         computePatchHash:
-            jest.fn(() =>
-                'patch-hash'
+            jest.fn((patchDiff: string) =>
+                PATCH_HASH_V1(patchDiff)
             ),
 
         evaluateApplicability:
-            jest.fn(async () =>
-                applicabilityPass()
+            jest.fn(async (patchDiff: string) =>
+                applicabilityPass(patchDiff)
             ),
 
         normalizeRejectedPatch:
@@ -376,7 +397,11 @@ describe(
                         coder,
                         reviewer,
                         contextBuilder,
-                        telemetry
+                        telemetry,
+                        {
+                            maxIterations: 1,
+                            maxTechnicalAttempts: 1
+                        }
                     );
 
                 const result =
@@ -415,7 +440,7 @@ describe(
                 const coder = {
                     generatePatch:
                         jest.fn(async () => {
-                            throw new Error(
+                            throw new CoderModelInvocationError(
                                 'model generation failure'
                             );
                         })
@@ -436,7 +461,11 @@ describe(
                         coder,
                         reviewer,
                         contextBuilder,
-                        telemetry
+                        telemetry,
+                        {
+                            maxIterations: 1,
+                            maxTechnicalAttempts: 1
+                        }
                     );
 
                 const result =
@@ -490,15 +519,7 @@ describe(
 
                 const coder = {
                     generatePatch:
-                        jest.fn(async () =>
-                            [
-                                '--- a/service.py',
-                                '+++ b/service.py',
-                                '@@ -1 +1 @@',
-                                '-old',
-                                '+new'
-                            ].join('\n')
-                        )
+                        jest.fn(async () => testPatch)
                 } as unknown as CoderAgent;
 
                 const reviewer = {
@@ -523,7 +544,11 @@ describe(
                         coder,
                         reviewer,
                         contextBuilder,
-                        telemetry
+                        telemetry,
+                        {
+                            maxIterations: 2,
+                            maxTechnicalAttempts: 1
+                        }
                     );
 
                 const result =

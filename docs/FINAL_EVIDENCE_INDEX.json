@@ -1,0 +1,53 @@
+{
+  "indexVersion": 1,
+  "createdAt": "2026-11-18T16:08:37.464Z",
+  "fileManifestHash": "e5e3ebac21d84e725802bee5945a6a9fff717804c9f567f8c017f58066e28fc7",
+  "nonrecursivePolicy": "Index is the final unsigned digest anchor and has no self hash; the freeze manifest references its path, not its digest. Worktree digest excludes five closeout metadata documents.",
+  "items": [
+    {
+      "relativePath": "docs/PHASE_12_FINAL_REPORT.md",
+      "purpose": "Qualification report",
+      "sha256": "716747f4c4791bc8327adb60b295adeaff74498ae9fb7f150b55c957678d8459"
+    },
+    {
+      "relativePath": "docs/PHASE_12_EVIDENCE_LEDGER.json",
+      "purpose": "Qualification evidence",
+      "sha256": "bf1d066f2352b99ebf1bca16c59824d1ffed51a2e0998cf44a35125154ee28f1"
+    },
+    {
+      "relativePath": "docs/PHASE_13_FINAL_REPORT.md",
+      "purpose": "Pairing report",
+      "sha256": "544c12252deff87be20a85f83aca9bd7e1cff37a6a38c1a6e560aae59a598610"
+    },
+    {
+      "relativePath": "docs/PHASE_13_EVIDENCE_LEDGER.json",
+      "purpose": "Pairing evidence",
+      "sha256": "1091b21f8ac5dce1cc3e7a2ef00554c3631c1ba9907faa6c7e1e41c9d5e21d73"
+    },
+    {
+      "relativePath": "docs/PHASE_14_FINAL_REPORT.md",
+      "purpose": "Final freeze report",
+      "sha256": "66a0df04921f366283e80038a3e4736a11a92ade1491c89f893a3bea87aa3743"
+    },
+    {
+      "relativePath": "docs/FINAL_REPRODUCIBILITY_MANIFEST.json",
+      "purpose": "Environment and reproducibility scope",
+      "sha256": "5b22e2f0a85e56eb46407bd936ef19f2bae3f95de463bbbd562717d3620b1cf6"
+    },
+    {
+      "relativePath": "docs/FINAL_WORKTREE_MANIFEST.json",
+      "purpose": "Canonical worktree inventory",
+      "sha256": "5ba65fac61c699a112d4b82119cf11a2a0afeb37a27b517f14cbbc77c0cab4bd"
+    },
+    {
+      "relativePath": "docs/PHASE_14_EVIDENCE_LEDGER.json",
+      "purpose": "Final campaign and audit evidence",
+      "sha256": "f8d46e98680c42265b86bb16e61f578a81214de830fc75798b679ab5b92ce4b1"
+    },
+    {
+      "relativePath": "docs/FINAL_FREEZE_MANIFEST.json",
+      "purpose": "Freeze decision and campaign manifest",
+      "sha256": "b1d691f20f052507ede20810da83d0ab50f36f3917c6c634963d8db69203d2d3"
+    }
+  ]
+}

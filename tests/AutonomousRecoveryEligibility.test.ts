@@ -9,9 +9,11 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+import { DEFAULT_PROMPT_PROFILE } from '../src/inference/PromptProfile.js';
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
+import { createFixtureIdentity } from '../src/experiments/FixtureIdentity.js';
+
+const issueSpecFor = (taskId: string): string => `Verificare il recupero autonomo del caso ${taskId}.`;
 
 import {
     TelemetryStorage
@@ -73,6 +75,8 @@ const createTelemetry = ():
 
         oracleDurationMs:
             10,
+        oracleDurationAvailable:
+            true,
 
         orchestrationOverheadMs:
             5,
@@ -228,6 +232,8 @@ const createTestReport = (
 
     rawStderr:
         '',
+    stdoutTruncated: false,
+    stderrTruncated: false,
 
     executionDurationMs:
         10
@@ -241,7 +247,9 @@ const createExperimentProfile = (
         DEFAULT_ORACLE_PROFILE.id,
 
     promptProfileId:
-        ContextBuilder.PROMPT_PROFILE_ID,
+        DEFAULT_PROMPT_PROFILE.id,
+    semgrepProfileId:
+        DEFAULT_SEMGREP_PROFILE.id,
 
     buildOracleConfig: {
         command:
@@ -339,7 +347,10 @@ const createExperimentProfile = (
 
     fixture: {
         id:
-            'a'.repeat(64),
+            createFixtureIdentity({
+                category: 'REPAIR', issueSpec: issueSpecFor(taskId),
+                targetSources: { 'src/target.py': 'return False\n' }, testSources: {}
+            }),
 
         taskId,
 
@@ -460,7 +471,7 @@ const createSession = (
         runId,
 
         issueSpec:
-            'Verificare il denominatore dell’Autonomous Recovery Rate.',
+            issueSpecFor(taskId),
 
         category:
             'REPAIR',

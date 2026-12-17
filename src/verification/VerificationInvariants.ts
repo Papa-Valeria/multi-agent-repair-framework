@@ -1384,11 +1384,12 @@ export function assertVerificationVerdictInvariants(
     }
 
     if (
-      blockingResults[0]?.status !== 'FAIL'
+      blockingResults[0]?.status !== 'FAIL' &&
+      blockingResults[0]?.status !== 'EXECUTION_ERROR'
     ) {
       violations.push(
         `${blockedResult.oracle} BLOCKED richiede ` +
-        `${blocker}=FAIL`
+        `${blocker}=FAIL o EXECUTION_ERROR`
       );
     }
   }

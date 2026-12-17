@@ -413,7 +413,7 @@ const persistRun = async (
             modelConfig
         );
 
-    return storage.saveRun(
+    return storage.saveLegacyRun(
         session,
         'MULTI_AGENT',
         modelConfig,
@@ -422,6 +422,10 @@ const persistRun = async (
         {
             [TARGET_FILE]:
                 TARGET_SOURCE
+        },
+        {
+            [TEST_FILE]:
+                'def test_target():\n    assert target() is False\n'
         }
     );
 };

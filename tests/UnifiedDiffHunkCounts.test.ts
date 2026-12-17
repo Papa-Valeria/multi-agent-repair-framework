@@ -318,7 +318,7 @@ describe(
         );
 
         it(
-            'impedisce al normalizer di correggere una patch con count incoerenti',
+            'riconta gli hunk prima di normalizzare il contesto di una patch con count incoerenti',
             () => {
                 const diff = [
                     'diff --git a/src/example.ts b/src/example.ts',
@@ -343,9 +343,12 @@ describe(
                         sources
                     );
 
-                expect(
-                    normalized
-                ).toBeNull();
+                expect(validatePatchStructure(diff).valid).toBe(false);
+                expect(normalized).not.toBeNull();
+                expect(normalized?.diffText).toContain('@@ -1,2 +1,2 @@');
+                expect(normalized?.diffText).toContain('-export default value;');
+                expect(normalized?.diffText).toContain('+export default wrongValue;');
+                expect(validatePatchStructure(normalized!.diffText).valid).toBe(true);
             }
         );
 

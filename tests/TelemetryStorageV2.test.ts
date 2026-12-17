@@ -9,9 +9,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+import { DEFAULT_PROMPT_PROFILE } from '../src/inference/PromptProfile.js';
 
 import {
     TelemetryStorage
@@ -32,6 +30,7 @@ import type {
 import {
     DEFAULT_ORACLE_PROFILE
 } from '../src/verification/OracleDecision.js';
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
 
 describe(
     'TelemetryStorage artifact schema v2',
@@ -343,6 +342,12 @@ describe(
                                                 rawStderr:
                                                     'raw stderr originale evidence',
 
+                                                stdoutTruncated:
+                                                    false,
+
+                                                stderrTruncated:
+                                                    false,
+
                                                 executionDurationMs:
                                                     17
                                             }
@@ -492,6 +497,12 @@ describe(
                                     rawStderr:
                                         'raw stderr originale report',
 
+                                    stdoutTruncated:
+                                        false,
+
+                                    stderrTruncated:
+                                        false,
+
                                     executionDurationMs:
                                         17
                                 }
@@ -512,6 +523,9 @@ describe(
 
                                 oracleDurationMs:
                                     28,
+
+                                oracleDurationAvailable:
+                                    true,
 
                                 orchestrationOverheadMs:
                                     3,
@@ -623,6 +637,9 @@ describe(
                         oracleDurationMs:
                             28,
 
+                        oracleDurationAvailable:
+                            true,
+
                         orchestrationOverheadMs:
                             3,
 
@@ -705,7 +722,10 @@ describe(
                         DEFAULT_ORACLE_PROFILE.id,
 
                     promptProfileId:
-                        ContextBuilder.PROMPT_PROFILE_ID,
+                        DEFAULT_PROMPT_PROFILE.id,
+
+                    semgrepProfileId:
+                        DEFAULT_SEMGREP_PROFILE.id,
 
                     buildOracleConfig: {
                         command:
@@ -1094,7 +1114,7 @@ describe(
                     loaded.experimentProfile
                         .promptProfileId
                 ).toBe(
-                    ContextBuilder.PROMPT_PROFILE_ID
+                    DEFAULT_PROMPT_PROFILE.id
                 );
 
                 expect(

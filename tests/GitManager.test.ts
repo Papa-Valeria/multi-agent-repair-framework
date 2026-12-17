@@ -62,12 +62,14 @@ describe('GitManager - DryRun e Verifica Hash', () => {
     };
 
     const result =
-      await git.dryRunPatch(
+      await git.evaluateApplicability(
         corruptedDiff,
-        scope
+        scope,
+        true
       );
 
-    expect(result).toBe(false);
+    expect(result.status).toBe('FAIL');
+    expect(result.evidence.applyMode).toBe('NOT_APPLICABLE');
   });
 
   it('committa i file target senza includere altri file già staged', async () => {
@@ -220,6 +222,7 @@ describe('GitManager - DryRun e Verifica Hash', () => {
       expect(
         remainingChanges
       ).toContain('unrelated.txt');
+      expect(remainingChanges).toMatch(/^M  unrelated\.txt$/m);
     } finally {
       await rm(
         temporaryRepo,

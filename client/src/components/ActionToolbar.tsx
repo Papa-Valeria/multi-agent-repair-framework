@@ -12,6 +12,12 @@ interface Props {
   readonly onApprove: () => Promise<void>;
   readonly onReject: () => Promise<void>;
   readonly isFinalizing: boolean;
+  readonly baselineTerminal?: boolean;
+  readonly review?: boolean;
+  readonly onBack?: () => void;
+  readonly canApproveOverride?: boolean;
+  readonly onApproveOverride?: () => Promise<void>;
+  readonly overrideInProgress?: boolean;
 }
 
 export const ActionToolbar: React.FC<Props> = ({
@@ -22,7 +28,13 @@ export const ActionToolbar: React.FC<Props> = ({
   isHumanAugmented,
   onApprove,
   onReject,
-  isFinalizing
+  isFinalizing,
+  baselineTerminal = false,
+  review = false,
+  onBack,
+  canApproveOverride = false,
+  onApproveOverride,
+  overrideInProgress = false
 }) => {
   const isFinalized = finalizationStatus !== 'NOT_FINALIZED';
   const rejectDisabled = isFinalizing || isFinalized || !canReject;
@@ -46,6 +58,38 @@ export const ActionToolbar: React.FC<Props> = ({
       await onReject();
     };
 
+  if (review && finalizationStatus === 'APPROVED' && isHumanAugmented) {
+    return <section className="human-review-actions" aria-label="Finalized run actions">
+      <h2>Actions</h2><div><button type="button" className="primary-button"
+        disabled={isFinalizing || !onBack} onClick={onBack}>Back to Workbench</button></div>
+    </section>;
+  }
+
+  if (review && overrideInProgress && isFinalizing) {
+    return <section className="human-review-actions" aria-label="Override request actions">
+      <p>The existing combined verification and approval request is in progress. Cancel, back and editing are locked until it completes.</p>
+      <div><button type="button" disabled>Cancel</button><button type="button" disabled>Back to edit</button></div>
+    </section>;
+  }
+
+  if (review) {
+    const overrideDisabled = isFinalizing || isFinalized || !hasPendingHumanOverride || !canApproveOverride || !onApproveOverride;
+    return <section className="human-review-actions" aria-label="Review actions">
+      <header><h2>Actions</h2><p>{onApproveOverride
+        ? 'Use the existing combined workflow to verify and approve your override, or finalize the autonomous candidate.'
+        : 'Approve the autonomous candidate or reject the run. Separate override verification is unavailable.'}</p></header>
+      <div>
+        <button type="button" disabled={isFinalizing || !onBack} onClick={onBack}>Cancel</button>
+        <div>
+          <button type="button" className="human-review-reject" disabled={rejectDisabled} onClick={handleRejectClick}>Reject run</button>
+          <button type="button" className={onApproveOverride ? undefined : 'primary-button'} disabled={approveDisabled} onClick={handleApproveClick}>Approve autonomous</button>
+          {onApproveOverride && <button type="button" className="primary-button" disabled={overrideDisabled}
+            onClick={async () => { if (!overrideDisabled) await onApproveOverride(); }}>Verify and approve override</button>}
+        </div>
+      </div>
+    </section>;
+  }
+
   const candidateLabel =
     finalizationStatus === 'APPROVED'
       ? isHumanAugmented
@@ -59,14 +103,14 @@ export const ActionToolbar: React.FC<Props> = ({
 
   const candidateColor =
     finalizationStatus === 'REJECTED'
-      ? '#f48771'
+      ? '#b91c1c'
       : hasPendingHumanOverride &&
         finalizationStatus === 'NOT_FINALIZED'
-        ? '#dcdcaa'
+        ? '#92400e'
         : isHumanAugmented &&
           finalizationStatus === 'APPROVED'
-          ? '#c586c0'
-          : '#4ec9b0';
+          ? '#7e22ce'
+          : '#166534';
 
   const approveLabel =
     isFinalizing
@@ -98,12 +142,12 @@ export const ActionToolbar: React.FC<Props> = ({
 
 
   return (
-    <div style={{
+    <div className={baselineTerminal ? 'terminal-human-actions' : undefined} style={{
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
       padding: '14px 0 0 0',
-      borderTop: '1px solid #333',
+      borderTop: '1px solid var(--border, #e2e8f0)',
       marginTop: '16px',
       gap: '16px',
       flexWrap: 'wrap'
@@ -129,7 +173,7 @@ export const ActionToolbar: React.FC<Props> = ({
         <div
           style={{
             fontSize: '0.8rem',
-            color: '#888'
+            color: 'var(--muted, #64748b)'
           }}
         >
           Presidio Human-in-the-Loop (HITL): nessuna modifica
@@ -144,9 +188,9 @@ export const ActionToolbar: React.FC<Props> = ({
           onClick={handleRejectClick}
           disabled={rejectDisabled}
           style={{
-            background: '#a1260d',
-            color: '#fff',
-            border: 'none',
+            background: 'var(--surface, #fff)',
+            color: '#b91c1c',
+            border: '1px solid #fecaca',
             padding: '8px 18px',
             borderRadius: '4px',
             cursor: rejectDisabled ? 'not-allowed' : 'pointer',
@@ -162,8 +206,8 @@ export const ActionToolbar: React.FC<Props> = ({
           onClick={handleApproveClick}
           disabled={approveDisabled}
           style={{
-            background: !approveDisabled ? '#2e7d32' : '#223824',
-            color: !approveDisabled ? '#fff' : '#666',
+            background: 'var(--accent, #2563eb)',
+            color: '#fff',
             border: 'none',
             padding: '8px 18px',
             borderRadius: '4px',

@@ -10,6 +10,27 @@ import {
 } from '../src/telemetry/TelemetryTracker.js';
 
 describe('TelemetryTracker', () => {
+  it('preserves observed zero token usage separately from unavailable usage', () => {
+    const tracker = new TelemetryTracker();
+    tracker.recordLLMUsage('CODER', 0, 0, 0);
+    const observedZero = tracker.getInvocationUsage('CODER', 0);
+    tracker.recordLLMUsage('CODER', null, null, 0);
+
+    expect(tracker.getInvocationCount('CODER')).toBe(2);
+    expect(observedZero).toEqual({
+      promptTokens: 0,
+      completionTokens: 0,
+      tokenUsageAvailable: true,
+      inferenceDurationMs: 0
+    });
+    expect(tracker.getInvocationUsage('CODER', 1)).toEqual({
+      promptTokens: null,
+      completionTokens: null,
+      tokenUsageAvailable: false,
+      inferenceDurationMs: 0
+    });
+  });
+
   it(
     'separates per-role usage, oracle time, and Node CPU overhead by iteration',
     () => {
@@ -104,7 +125,13 @@ describe('TelemetryTracker', () => {
         tracker
           .getIterationAgentUsage()
           .CODER.promptTokens
-      ).toBe(0);
+      ).toBeNull();
+
+      expect(
+        tracker
+          .getIterationAgentUsage()
+          .CODER.tokenUsageAvailable
+      ).toBe(false);
 
       expect(
         tracker
@@ -127,6 +154,13 @@ describe('TelemetryTracker', () => {
       expect(
         snapshot.totalDurationMs
       ).toBe(0);
+      expect(snapshot.tokenUsageAvailable).toBe(false);
+      expect(snapshot.promptTokens).toBeNull();
+      expect(snapshot.completionTokens).toBeNull();
+      expect(snapshot.agentUsage.CODER.tokenUsageAvailable).toBe(false);
+      expect(snapshot.agentUsage.CODER.promptTokens).toBeNull();
+      expect(snapshot.agentUsage.REVIEWER.tokenUsageAvailable).toBe(false);
+      expect(snapshot.agentUsage.REVIEWER.promptTokens).toBeNull();
     }
   );
 

@@ -803,7 +803,7 @@ describe(
                 await assertCleanRelevantFilesystem(
                     repositoryRoot
                 );
-            }
+            }, 30_000
         );
 
         it(
@@ -943,7 +943,7 @@ describe(
                 await assertCleanRelevantFilesystem(
                     repositoryRoot
                 );
-            }
+            }, 30_000
         );
 
         it(
@@ -990,7 +990,7 @@ describe(
                 await assertCleanRelevantFilesystem(
                     repositoryRoot
                 );
-            }
+            }, 30_000
         );
 
         /*

@@ -11,11 +11,28 @@ import {
 import type {
     FastifyInstance,
 } from "fastify";
+import * as repositoryPathPolicy from "../src/security/RepositoryPathPolicy.js";
+import * as repositoryQuarantine from "../src/git/RepositoryQuarantine.js";
+
+const originalNodeEnv = process.env.NODE_ENV;
 
 type ResolveRepositoryPath =
     typeof import(
     "../src/security/RepositoryPathPolicy.js"
     ).resolveRepositoryPath;
+
+type AcquireRepositoryGate =
+    typeof import(
+    "../src/git/RepositoryQuarantine.js"
+    ).acquireRepositoryGate;
+
+interface RepositoryGateStats {
+    acquired: number;
+    released: number;
+    quarantined: number;
+    active: number;
+    peakActive: number;
+}
 
 interface Deferred {
     readonly promise:
@@ -197,12 +214,28 @@ describe(
                 ResolveRepositoryPath
             >;
 
+        let acquireRepositoryGateMock:
+            jest.MockedFunction<
+                AcquireRepositoryGate
+            >;
+
+        let repositoryGateStats:
+            RepositoryGateStats;
+
         beforeEach(
             async () => {
                 jest.resetModules();
 
                 process.env.NODE_ENV =
                     "test";
+
+                repositoryGateStats = {
+                    acquired: 0,
+                    released: 0,
+                    quarantined: 0,
+                    active: 0,
+                    peakActive: 0,
+                };
 
                 firstResolutionEntered =
                     createDeferred();
@@ -251,11 +284,46 @@ describe(
                         },
                     );
 
+                acquireRepositoryGateMock =
+                    jest.fn<AcquireRepositoryGate>(
+                        async (repository) => {
+                            repositoryGateStats.acquired += 1;
+                            repositoryGateStats.active += 1;
+                            repositoryGateStats.peakActive = Math.max(
+                                repositoryGateStats.peakActive,
+                                repositoryGateStats.active,
+                            );
+
+                            return {
+                                repositoryRoot: repository,
+                                markerPath: "mock-repository-gate",
+                                release: async () => {
+                                    repositoryGateStats.released += 1;
+                                    repositoryGateStats.active -= 1;
+                                },
+                                quarantine: async () => {
+                                    repositoryGateStats.quarantined += 1;
+                                    repositoryGateStats.active -= 1;
+                                },
+                            };
+                        },
+                    );
+
                 jest.unstable_mockModule(
                     "../src/security/RepositoryPathPolicy.js",
                     () => ({
+                        ...repositoryPathPolicy,
                         resolveRepositoryPath:
                             resolveRepositoryPathMock,
+                    }),
+                );
+
+                jest.unstable_mockModule(
+                    "../src/git/RepositoryQuarantine.js",
+                    () => ({
+                        ...repositoryQuarantine,
+                        acquireRepositoryGate:
+                            acquireRepositoryGateMock,
                     }),
                 );
 
@@ -286,6 +354,12 @@ describe(
                     await fastify.close();
                 }
 
+                expect(repositoryGateStats.active).toBe(0);
+                expect(repositoryGateStats.acquired).toBe(
+                    repositoryGateStats.released + repositoryGateStats.quarantined,
+                );
+                expect(repositoryGateStats.quarantined).toBe(0);
+
                 fastify =
                     undefined;
 
@@ -296,7 +370,11 @@ describe(
 
         afterAll(
             () => {
-                delete process.env.NODE_ENV;
+                if (originalNodeEnv === undefined) {
+                    delete process.env.NODE_ENV;
+                } else {
+                    process.env.NODE_ENV = originalNodeEnv;
+                }
             },
         );
 
@@ -331,6 +409,10 @@ describe(
                  */
                 await firstResolutionEntered
                     .promise;
+
+                expect(
+                    acquireRepositoryGateMock,
+                ).toHaveBeenCalledTimes(1);
 
                 const secondResponse =
                     await fastify.inject({
@@ -413,6 +495,10 @@ describe(
 
                 await firstResolutionEntered
                     .promise;
+
+                expect(
+                    acquireRepositoryGateMock,
+                ).toHaveBeenCalledTimes(1);
 
                 releaseFirstResolution
                     .resolve();
@@ -505,6 +591,10 @@ describe(
                 await firstResolutionEntered
                     .promise;
 
+                expect(
+                    acquireRepositoryGateMock,
+                ).toHaveBeenCalledTimes(1);
+
                 const concurrentResponse =
                     await fastify.inject({
                         method:
@@ -549,9 +639,18 @@ describe(
 
                 expect(
                     responseAfterRelease.statusCode,
+                ).toBe(
+                    400,
+                );
+
+                expect(
+                    responseAfterRelease.statusCode,
                 ).not.toBe(
                     409,
                 );
+                expect(
+                    resolveRepositoryPathMock,
+                ).toHaveBeenCalledTimes(2);
             },
         );
     },

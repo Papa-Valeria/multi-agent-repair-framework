@@ -9,6 +9,7 @@ interface Props {
   readonly modifiedCode: string;
   readonly findings: readonly SastFinding[];
   readonly readOnly?: boolean;
+  readonly compact?: boolean;
   readonly isEdited: boolean;
   readonly onOverrideChange: (filePath: string, updatedCode: string) => void;
 }
@@ -145,6 +146,7 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
   modifiedCode,
   findings,
   readOnly = false,
+  compact = false,
   isEdited,
   onOverrideChange
 }) => {
@@ -156,6 +158,10 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
   const contentListenerRef = useRef<{ dispose: () => void; } | null>(null);
   const filePathRef = useRef(filePath);
   const onOverrideChangeRef = useRef(onOverrideChange);
+  const readOnlyRef = useRef(readOnly);
+  const suppliedSourceRef = useRef(modifiedCode);
+  readOnlyRef.current = readOnly;
+  suppliedSourceRef.current = modifiedCode;
 
   useEffect(() => {
     setCurrentBuffer(modifiedCode);
@@ -247,8 +253,10 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
     contentListenerRef.current?.dispose();
     contentListenerRef.current = null;
     if (!model) return;
-    contentListenerRef.current = model.onDidChangeContent(() => {
+    contentListenerRef.current = model.onDidChangeContent((event) => {
+      if (readOnlyRef.current || event.isFlush) return;
       const value = model.getValue();
+      if (value === suppliedSourceRef.current) return;
       setCurrentBuffer(value);
       onOverrideChangeRef.current(filePathRef.current, value);
 
@@ -258,16 +266,20 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
   useEffect(() => {
     return () => {
       contentListenerRef.current?.dispose();
+      const models = editorRef.current?.getModel();
+      editorRef.current?.setModel(null);
+      models?.original.dispose();
+      if (models?.modified !== models?.original) models?.modified.dispose();
     };
   }, []);
 
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '540px', border: '1px solid #333', background: '#1e1e1e' }}>
+    <div className="interactive-diff-viewer" style={{ display: 'flex', flexDirection: 'column', height: '540px', border: '1px solid var(--border, #e2e8f0)', background: 'var(--surface, #fff)' }}>
       <div style={{
         padding: '8px 16px',
-        background: '#252526',
-        color: '#ccc',
+        background: '#f8fafc',
+        color: 'var(--text, #1e293b)',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -306,9 +318,9 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
           <button
             onClick={() => setSplitView(!splitView)}
             style={{
-              background: '#333',
-              color: '#eee',
-              border: '1px solid #444',
+              background: 'var(--surface, #fff)',
+              color: 'var(--text, #1e293b)',
+              border: '1px solid var(--border, #e2e8f0)',
               padding: '4px 10px',
               borderRadius: '3px',
               cursor: 'pointer',
@@ -324,11 +336,13 @@ export const InteractiveDiffViewer: React.FC<Props> = ({
         <DiffEditor
           height="100%"
           language={language}
-          theme="vs-dark"
+          theme="vs"
           original={originalCode}
           modified={currentBuffer}
           options={{
+            ...(compact ? { fontSize: 13, lineHeight: 19 } : {}),
             renderSideBySide: splitView,
+            useInlineViewWhenSpaceIsLimited: false,
             readOnly,
             glyphMargin: true,
             minimap: { enabled: false },

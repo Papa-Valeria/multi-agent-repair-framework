@@ -20,7 +20,7 @@ const feedback: ReviewerFeedbackPayload = {
 
 describe('ContextBuilder prompts', () => {
   let repo: string;
-  const params = { issueSpec: 'Fix the bug', targetFiles: ['service.py'], testFiles: ['test_service.py'] };
+  const params = { issueSpec: 'Fix the bug', targetFiles: ['service.py'], testFiles: ['test_service.py'], category: 'REPAIR' as const };
 
   beforeEach(async () => {
     repo = await mkdtemp(path.join(os.tmpdir(), 'context-builder-'));
@@ -42,11 +42,16 @@ describe('ContextBuilder prompts', () => {
 
   it('can build refinement prompts on consecutive iterations from the original source', async () => {
     const builder = new ContextBuilder(repo);
-    const initial = await builder.buildInitialPayload(params);
+    await builder.buildInitialPayload(params);
+    const refinement = { previousCandidatePatch: '--- a/service.py\n+++ b/service.py',
+      currentFeedback: feedback, cumulativeRemediations: [{
+        key: 'service.py||fix it', remediation: feedback.targetRemediations[0]!,
+        firstObservedIteration: 1, lastObservedIteration: 1, observationCount: 1
+      }], currentFailure: 'Test failure' };
+    const first = builder.buildRefinementPayload({ ...refinement, iteration: 2 });
+    const second = builder.buildRefinementPayload({ ...refinement, iteration: 3 });
 
-    const first = builder.buildRefinementPayload(initial, '--- a/service.py\n+++ b/service.py', feedback);
-    const second = builder.buildRefinementPayload(first, '--- a/service.py\n+++ b/service.py', feedback);
-
+    expect(first).toContain('    query = "SELECT 1"');
     expect(second).toContain('    query = "SELECT 1"');
     expect(second).toContain('Mandatory Correction: fix it');
     expect(second.match(/TARGET FILE: service\.py/g)).toHaveLength(1);

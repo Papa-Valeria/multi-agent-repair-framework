@@ -10,6 +10,8 @@ import type {
     FunctionalTestOracleConfig
 } from '../src/types/domain.js';
 
+import { BUILD_MANIFEST_PREFIX } from '../src/verification/BuildEvidence.js';
+
 import {
     BuildSyntaxOracle
 } from '../src/verification/BuildSyntaxOracle.js';
@@ -80,6 +82,60 @@ afterEach(
         jest.restoreAllMocks();
     }
 );
+
+const cleanupError = 'UNCONFIRMED_PROCESS_CLEANUP: descendant exit not verified';
+
+describe('Build/Syntax Oracle cleanup marker', () => {
+    const evaluate = () => new BuildSyntaxOracle(process.cwd()).evaluate({
+        required: true,
+        requiredFiles: ['src/example.ts'],
+        config: { command: 'build', args: [], timeoutMs: 5_000, envAllowList: [] }
+    });
+
+    it('preserves the cleanup marker instead of reporting malformed manifest output', async () => {
+        const processResult = createProcessResult({
+            exitCode: null,
+            stdout: BUILD_MANIFEST_PREFIX + 'not json',
+            stderr: 'partial build diagnostic',
+            stderrTruncated: true,
+            timedOut: true,
+            executionError: cleanupError
+        });
+        jest.spyOn(ProcessRunner, 'execute').mockResolvedValue(processResult);
+
+        expect(await evaluate()).toMatchObject({
+            status: 'EXECUTION_ERROR',
+            evidence: {
+                exitCode: null,
+                executionError: cleanupError,
+                stdout: processResult.stdout,
+                stderr: processResult.stderr,
+                stdoutTruncated: false,
+                stderrTruncated: true,
+                timedOut: true,
+                timeoutMs: 5_000
+            }
+        });
+    });
+
+    it.each([
+        { exitCode: 0, status: 'PASS' },
+        { exitCode: 1, status: 'FAIL' }
+    ])('keeps ordinary build exit $exitCode classified as $status', async ({ exitCode, status }) => {
+        jest.spyOn(ProcessRunner, 'execute').mockResolvedValue(createProcessResult({
+            exitCode,
+            stdout: BUILD_MANIFEST_PREFIX + '{"files":["src/example.ts"]}'
+        }));
+
+        expect(await evaluate()).toMatchObject({
+            status,
+            evidence: {
+                timedOut: false,
+                buildEvidence: { coverage: { status: 'OBSERVED' } }
+            }
+        });
+    });
+});
 
 describe(
     'BE-P1-07 - ProcessRunner structured output truncation',
@@ -527,6 +583,59 @@ describe(
                     allowImplicitDiscovery:
                         false
                 };
+
+                describe('TestHarness cleanup marker', () => {
+                    it('preserves the cleanup marker without invoking a parser that would throw', async () => {
+                        const processResult = createProcessResult({
+                            exitCode: null,
+                            stdout: '{malformed',
+                            stderr: 'partial runner diagnostic',
+                            stdoutTruncated: true,
+                            timedOut: true,
+                            durationMs: 5_100,
+                            executionError: cleanupError
+                        });
+                        jest.spyOn(ProcessRunner, 'execute').mockResolvedValue(processResult);
+                        const parse = jest.fn(() => { throw new SyntaxError('Malformed test output'); });
+
+                        const result = await new TestHarness({ output: 'STDOUT', parse })
+                            .evaluate({ config, required: true });
+
+                        expect(parse).not.toHaveBeenCalled();
+                        expect(result).toMatchObject({
+                            status: 'EXECUTION_ERROR',
+                            evidence: {
+                                report: {
+                                    exitCode: null,
+                                    oracleFailureReason: expect.stringContaining(cleanupError),
+                                    stdout: processResult.stdout,
+                                    stderr: processResult.stderr,
+                                    rawStdout: processResult.stdout,
+                                    rawStderr: processResult.stderr,
+                                    stdoutTruncated: true,
+                                    stderrTruncated: false,
+                                    timedOut: true,
+                                    timeoutMs: 5_000,
+                                    executionDurationMs: 5_100
+                                }
+                            }
+                        });
+                    });
+
+                    it.each([
+                        { exitCode: 0, stdout: '1 passed in 0.01s', status: 'PASS', failedTests: 0 },
+                        { exitCode: 1, stdout: '1 failed in 0.01s', status: 'FAIL', failedTests: 1 }
+                    ])('keeps ordinary test exit $exitCode classified as $status', async ({
+                        exitCode, stdout, status, failedTests
+                    }) => {
+                        jest.spyOn(ProcessRunner, 'execute').mockResolvedValue(createProcessResult({ exitCode, stdout }));
+
+                        expect(await new TestHarness().evaluate({ config, required: true })).toMatchObject({
+                            status,
+                            evidence: { report: { timedOut: false, oracleFailed: false, totalTests: 1, failedTests } }
+                        });
+                    });
+                });
 
                 it(
                     'propaga i flag del ProcessRunner nel TestExecutionReport',

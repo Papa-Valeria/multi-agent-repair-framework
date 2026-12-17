@@ -62,6 +62,7 @@ const createTelemetry =
 
         oracleDurationMs:
             0,
+        oracleDurationAvailable: true,
 
         orchestrationOverheadMs:
             0,
@@ -551,6 +552,8 @@ const createSummary = (
     metadataOverrides:
         Partial<ExperimentMetadata> = {}
 ): RunSummary => ({
+    fixtureId: null,
+    comparability: { inferenceTimeoutObserved: true, agentUsageObserved: true },
     metadata:
         createMetadata(
             metadataOverrides

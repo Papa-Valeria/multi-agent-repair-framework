@@ -4,24 +4,30 @@ interface MutableAgentUsage {
   promptTokens: number;
   completionTokens: number;
   tokenUsageAvailable: boolean;
+  tokenUsageIncomplete: boolean;
   inferenceDurationMs: number;
 }
 
 const emptyAgentUsage = (): Record<AgentRole, MutableAgentUsage> => ({
-  CODER: { promptTokens: 0, completionTokens: 0, tokenUsageAvailable: true, inferenceDurationMs: 0 },
-  REVIEWER: { promptTokens: 0, completionTokens: 0, tokenUsageAvailable: true, inferenceDurationMs: 0 }
+  CODER: { promptTokens: 0, completionTokens: 0, tokenUsageAvailable: false, tokenUsageIncomplete: false, inferenceDurationMs: 0 },
+  REVIEWER: { promptTokens: 0, completionTokens: 0, tokenUsageAvailable: false, tokenUsageIncomplete: false, inferenceDurationMs: 0 }
 });
 
 export class TelemetryTracker {
   private promptTokens = 0;
   private completionTokens = 0;
-  private tokenUsageAvailable = true;
+  private tokenUsageAvailable = false;
+  private tokenUsageIncomplete = false;
   private inferenceDurationMs = 0;
   private oracleDurationMs: number | null = null;
   private oracleDurationAvailable = false;
   private orchestrationOverheadMs = 0;
   private readonly agentUsage = emptyAgentUsage();
   private iterationAgentUsage = emptyAgentUsage();
+  private readonly invocationUsages: {
+    readonly role: AgentRole;
+    readonly usage: AgentUsage;
+  }[] = [];
   private startWallClock: number | undefined;
 
   public startRun(): void {
@@ -53,10 +59,21 @@ export class TelemetryTracker {
     const completeUsageAvailable = promptTokens !== null && completionTokens !== null;
 
     if (!completeUsageAvailable) {
+      this.invocationUsages.push({
+        role,
+        usage: {
+          promptTokens: null,
+          completionTokens: null,
+          tokenUsageAvailable: false,
+          inferenceDurationMs: durationMs
+        }
+      });
       this.tokenUsageAvailable = false;
+      this.tokenUsageIncomplete = true;
 
       for (const usage of usageTargets) {
         usage.tokenUsageAvailable = false;
+        usage.tokenUsageIncomplete = true;
       }
 
       return;
@@ -64,11 +81,69 @@ export class TelemetryTracker {
 
     this.promptTokens += promptTokens;
     this.completionTokens += completionTokens;
+    if (!this.tokenUsageIncomplete) {
+      this.tokenUsageAvailable = true;
+    }
 
     for (const usage of usageTargets) {
       usage.promptTokens += promptTokens;
       usage.completionTokens += completionTokens;
+      if (!usage.tokenUsageIncomplete) {
+        usage.tokenUsageAvailable = true;
+      }
     }
+
+    this.invocationUsages.push({
+      role,
+      usage: {
+        promptTokens,
+        completionTokens,
+        tokenUsageAvailable: true,
+        inferenceDurationMs: durationMs
+      }
+    });
+  }
+
+  public getInvocationCount(role: AgentRole): number {
+    return this.invocationUsages.filter(
+      (invocation) => invocation.role === role
+    ).length;
+  }
+
+  public getInvocationUsage(
+    role: AgentRole,
+    startIndex: number
+  ): AgentUsage {
+    const calls = this.invocationUsages
+      .filter((invocation) => invocation.role === role)
+      .slice(startIndex);
+    if (calls.length === 0) {
+      return {
+        promptTokens: null,
+        completionTokens: null,
+        tokenUsageAvailable: false,
+        inferenceDurationMs: 0
+      };
+    }
+
+    const tokenUsageAvailable = calls.every(
+      (invocation) => invocation.usage.tokenUsageAvailable
+    );
+    return {
+      promptTokens: tokenUsageAvailable
+        ? calls.reduce((total, invocation) =>
+          total + (invocation.usage.promptTokens ?? 0), 0)
+        : null,
+      completionTokens: tokenUsageAvailable
+        ? calls.reduce((total, invocation) =>
+          total + (invocation.usage.completionTokens ?? 0), 0)
+        : null,
+      tokenUsageAvailable,
+      inferenceDurationMs: calls.reduce(
+        (total, invocation) => total + invocation.usage.inferenceDurationMs,
+        0
+      )
+    };
   }
 
   public startIteration(): void {

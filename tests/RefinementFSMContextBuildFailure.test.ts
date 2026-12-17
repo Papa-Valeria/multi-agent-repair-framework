@@ -327,7 +327,8 @@ describe(
                         coder,
                         reviewer,
                         contextBuilder,
-                        new TelemetryTracker()
+                        new TelemetryTracker(),
+                        { maxIterations: 2, maxTechnicalAttempts: 1 }
                     );
 
                 const params:
@@ -480,7 +481,8 @@ describe(
                         new ContextBuilder(
                             repositoryRoot
                         ),
-                        new TelemetryTracker()
+                        new TelemetryTracker(),
+                        { maxIterations: 2, maxTechnicalAttempts: 1 }
                     );
 
                 const params:

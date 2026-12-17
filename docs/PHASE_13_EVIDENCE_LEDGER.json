@@ -1,0 +1,5059 @@
+{
+  "phase": 13,
+  "status": "COMPLETE",
+  "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+  "authorization": "Explicit user authorization: deliberate shared identity before execution through the public FSM constructor; singleton planner and frozen contracts remain unchanged.",
+  "limitations": [
+    "Model responses and Semgrep results in the paired fixture are controlled; Git, Build, Functional Test, storage, human commit and HTTP/replay paths are real.",
+    "Controlled arithmetic/availability views are declared controls, not additional primary execution evidence.",
+    "Descriptive observed pairing only: no causal/inferential result or order-effect model."
+  ],
+  "environment": {
+    "node": "v22.14.0",
+    "npm": "10.9.2",
+    "jest": "29.7.0",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "preliminaryIdentity": {
+    "artifact": "phase13-identity-attempt2.json",
+    "log": "phase13-identity-attempt2.log",
+    "suites": 1,
+    "tests": 2,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0,
+    "skipped": 0,
+    "openHandles": 0,
+    "lifecycleErrors": 0,
+    "elapsedSeconds": 28.75
+  },
+  "focused": {
+    "artifact": "phase13-focused-after-ui.json",
+    "log": "phase13-focused-after-ui.log",
+    "suites": 2,
+    "tests": 46,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0,
+    "skipped": 0,
+    "openHandles": 0,
+    "lifecycleErrors": 0,
+    "elapsedSeconds": 47.012
+  },
+  "focusedFrozen": {
+    "artifact": "phase13-focused-final.json",
+    "log": "phase13-focused-final.log",
+    "suites": 5,
+    "tests": 180,
+    "failed": 0,
+    "pending": 0,
+    "todo": 0,
+    "skipped": 0,
+    "openHandles": 0,
+    "lifecycleErrors": 0,
+    "elapsedSeconds": 251.317
+  },
+  "full": [
+    {
+      "artifact": "phase13-full-first.json",
+      "log": "phase13-full-first.log",
+      "suites": 97,
+      "tests": 1170,
+      "failed": 0,
+      "pending": 0,
+      "todo": 0,
+      "skipped": 0,
+      "openHandles": 0,
+      "lifecycleErrors": 0,
+      "elapsedSeconds": 646.745,
+      "frozen": {
+        "phase8": {
+          "suites": 18,
+          "tests": 259
+        },
+        "extraRuntime": {
+          "suites": 3,
+          "tests": 34
+        },
+        "phase9": {
+          "suites": 5,
+          "tests": 89
+        },
+        "phase10": {
+          "suites": 2,
+          "tests": 105
+        },
+        "phase12": {
+          "suites": 1,
+          "tests": 10
+        },
+        "legacy": {
+          "suites": 6,
+          "tests": 38
+        }
+      }
+    },
+    {
+      "artifact": "phase13-full-stability.json",
+      "log": "phase13-full-stability.log",
+      "suites": 97,
+      "tests": 1170,
+      "failed": 0,
+      "pending": 0,
+      "todo": 0,
+      "skipped": 0,
+      "openHandles": 0,
+      "lifecycleErrors": 0,
+      "elapsedSeconds": 666.358,
+      "frozen": {
+        "phase8": {
+          "suites": 18,
+          "tests": 259
+        },
+        "extraRuntime": {
+          "suites": 3,
+          "tests": 34
+        },
+        "phase9": {
+          "suites": 5,
+          "tests": 89
+        },
+        "phase10": {
+          "suites": 2,
+          "tests": 105
+        },
+        "phase12": {
+          "suites": 1,
+          "tests": 10
+        },
+        "legacy": {
+          "suites": 6,
+          "tests": 38
+        }
+      }
+    },
+    {
+      "artifact": "phase13-full-randomized.json",
+      "log": "phase13-full-randomized.log",
+      "suites": 97,
+      "tests": 1170,
+      "failed": 0,
+      "pending": 0,
+      "todo": 0,
+      "skipped": 0,
+      "openHandles": 0,
+      "lifecycleErrors": 0,
+      "elapsedSeconds": 765.317,
+      "frozen": {
+        "phase8": {
+          "suites": 18,
+          "tests": 259
+        },
+        "extraRuntime": {
+          "suites": 3,
+          "tests": 34
+        },
+        "phase9": {
+          "suites": 5,
+          "tests": 89
+        },
+        "phase10": {
+          "suites": 2,
+          "tests": 105
+        },
+        "phase12": {
+          "suites": 1,
+          "tests": 10
+        },
+        "legacy": {
+          "suites": 6,
+          "tests": 38
+        }
+      }
+    }
+  ],
+  "randomizedSeed": 20261117,
+  "builds": [
+    {
+      "command": "npm run build",
+      "exitCode": 0,
+      "log": "phase13-build.log"
+    },
+    {
+      "command": "npm run build:client",
+      "exitCode": 0,
+      "log": "phase13-build-client.log"
+    }
+  ],
+  "attemptsRetained": [
+    {
+      "artifact": "phase13-identity-attempt1.json",
+      "disposition": "Unused import compile error corrected before successful identity proof and before paired statistics."
+    },
+    {
+      "artifact": "phase13-focused-attempt1.json",
+      "disposition": "Tuple exactOptionalPropertyTypes compile issue corrected with typed const outcomes."
+    },
+    {
+      "artifact": "phase13-full-initial-timeout.json",
+      "failedSuites": 1,
+      "failedTests": 1,
+      "failedTest": "CREATE scope runtime rolls back a created file after the real FSM observes a verification failure",
+      "disposition": "5-second frozen Git/FSM deadline and cleanup EBUSY. Underlying delay not measured. No frozen/source/timeout change; exact owned fixture cleaned; isolated suite and final three complete suites passed.",
+      "isolatedRecheck": {
+        "artifact": "phase13-create-scope-recheck.json",
+        "log": "phase13-create-scope-recheck.log",
+        "suites": 1,
+        "tests": 19,
+        "failed": 0,
+        "pending": 0,
+        "todo": 0,
+        "skipped": 0,
+        "openHandles": 0,
+        "lifecycleErrors": 0,
+        "elapsedSeconds": 49.586
+      }
+    }
+  ],
+  "browser": {
+    "method": "Actual React component SSR with real backend paired snapshot; local attached probe stopped after verification.",
+    "initialMobileOverflowDetected": true,
+    "correction": "Horizontal scrolling contained in the paired table wrapper.",
+    "measurements": [
+      {
+        "viewport": 1280,
+        "documentScrollWidth": 1265
+      },
+      {
+        "viewport": 390,
+        "documentScrollWidth": 375
+      }
+    ],
+    "rows": 26,
+    "zeroVisible": true,
+    "unavailableVisible": true,
+    "treatmentOrderMetadataVisible": true
+  },
+  "sourceAudit": {
+    "baselineFiles": 213,
+    "unchanged": 210,
+    "changed": [
+      "client/src/components/AnalyticsView.tsx",
+      "src/telemetry/TelemetryStorage.ts",
+      "src/types/analytics.ts"
+    ],
+    "added": [
+      "client/src/components/AuthoritativePairingDisplay.tsx",
+      "docs/PHASE_13_EVIDENCE_LEDGER.json",
+      "docs/PHASE_13_FINAL_REPORT.md",
+      "src/analytics/AuthoritativePairing.ts",
+      "src/analytics/PairedAnalytics.ts",
+      "tests/AuthoritativePairIdentity.test.ts",
+      "tests/PairedAnalytics.test.ts",
+      "tests/helpers/PairedV5Execution.ts"
+    ],
+    "scope": "Six new source files; three additive adapter surfaces separately inspected. Frozen legacy helpers are references, not new V5 code.",
+    "matches": [
+      {
+        "file": "src/analytics/AuthoritativePairing.ts",
+        "line": 41,
+        "pattern": "zeroFallback",
+        "text": "identities.set(run.metadata.runId, (identities.get(run.metadata.runId) ?? 0) + 1);",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/AuthoritativePairing.ts",
+        "line": 47,
+        "pattern": "sort",
+        "text": "return [...groups.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([key, group]) => {",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/AuthoritativePairing.ts",
+        "line": 81,
+        "pattern": "sort",
+        "text": "treatmentOrder: run.replication.treatmentOrder })).sort((left, right) =>",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/PairedAnalytics.ts",
+        "line": 41,
+        "pattern": "zeroFallback",
+        "text": "treatmentOrders[key] = (treatmentOrders[key] ?? 0) + 1;",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/PairedAnalytics.ts",
+        "line": 48,
+        "pattern": "sort",
+        "text": "states, treatmentOrders: Object.fromEntries(Object.entries(treatmentOrders).sort(([a], [b]) => a.localeCompare(b)))",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/PairedAnalytics.ts",
+        "line": 132,
+        "pattern": "zeroFallback",
+        "text": "buildCoverage[key] = (buildCoverage[key] ?? 0) + 1;",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/PairedAnalytics.ts",
+        "line": 150,
+        "pattern": "sort",
+        "text": "buildCoverage: { counts: Object.fromEntries(Object.entries(buildCoverage).sort(([a], [b]) => a.localeCompare(b))),",
+        "classification": "VALID"
+      },
+      {
+        "file": "src/analytics/PairedAnalytics.ts",
+        "line": 152,
+        "pattern": "sort",
+        "text": "blocks: [...blocks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([blockKey, members]) => ({",
+        "classification": "VALID"
+      },
+      {
+        "file": "client/src/components/AuthoritativePairingDisplay.tsx",
+        "line": 11,
+        "pattern": "inferenceOrCausality",
+        "text": "<p>Intentionally shared Phase 13 identity only. Observed paired differences, not causal conclusions.</p>",
+        "classification": "VALID"
+      },
+      {
+        "file": "tests/AuthoritativePairIdentity.test.ts",
+        "line": 13,
+        "pattern": "sort",
+        "text": "expect(groups.map((group) => group.completeness).sort()).toEqual(['BASELINE_ONLY', 'MULTI_AGENT_ONLY']);",
+        "classification": "TEST_ONLY"
+      },
+      {
+        "file": "tests/PairedAnalytics.test.ts",
+        "line": 90,
+        "pattern": "timestamp",
+        "text": "it.each(['BASELINE', 'MULTI_AGENT'] as const)('rejects duplicate %s without first/latest/timestamp selection', (mode) => {",
+        "classification": "TEST_ONLY"
+      },
+      {
+        "file": "tests/PairedAnalytics.test.ts",
+        "line": 249,
+        "pattern": "inferenceOrCausality",
+        "text": "it('renders negative/zero observed differences and unavailable zero-denominator data without causal wording', () => {",
+        "classification": "TEST_ONLY"
+      }
+    ],
+    "references": [
+      {
+        "file": "src/telemetry/TelemetryStorage.ts",
+        "line": 1756,
+        "classification": "LEGACY_REQUIRED",
+        "reason": "Unchanged buildPairs/latestByKey; V1-V4 only."
+      },
+      {
+        "file": "src/types/analytics.ts",
+        "classification": "VALID",
+        "reason": "Frozen DEFERRED_PHASE_13 marker remains in the UNPAIRED compatibility container, not the new authoritative capability."
+      },
+      {
+        "file": "src/telemetry/TelemetryStorage.ts",
+        "classification": "VALID",
+        "reason": "Only aggregation/filter adapter and additive response fields changed; no persistence/replay writer changed."
+      },
+      {
+        "file": "client/src/components/AnalyticsView.tsx",
+        "classification": "VALID",
+        "reason": "Import/render of backend paired data only; raw frontend formulas unchanged."
+      }
+    ],
+    "bugs": [],
+    "gitDiffCheck": "PASS",
+    "newSourceWhitespace": "PASS",
+    "sourceHashes": {
+      "src/analytics/AuthoritativePairing.ts": "348AB4E0440B29F9EF23CBCBA0956BAF8A60135F488699C1DB66B2874759AA24",
+      "src/analytics/PairedAnalytics.ts": "51DB1160E3D260C0CE4FDF87B62766C6FEC7B45DDCE664F5DB0EFF4AAFCF5F0B",
+      "client/src/components/AuthoritativePairingDisplay.tsx": "51E91F53AFB10131D5799C07AB61FB26B3A7720B78A5061F95BEB567CF1661C5",
+      "tests/helpers/PairedV5Execution.ts": "4D8297F77E1E6DE4E472E7898A8C4A6AE945219F0D0F07D5FC105D9012802630",
+      "tests/AuthoritativePairIdentity.test.ts": "4537EAA19F15CE269786FD36B978EE62C5C52B1A2CC9DE75BCF73886372FDDB9",
+      "tests/PairedAnalytics.test.ts": "A3890F18CDF712AF3D9F3C5B414F4ED996FBDC24749070B7D574DB312D50F8AF",
+      "src/types/analytics.ts": "68DB1715AF5078AE953559A034BDCC90B807A146AF365DBB6A65782A112AFB14",
+      "src/telemetry/TelemetryStorage.ts": "00316687DB9268C6EE1FDE4938BB161C4708F447D3DE14581EA267B70EF196A7",
+      "client/src/components/AnalyticsView.tsx": "D40014A935FC20A7DDD984655FC4592F91219C5CD1CA47F0D0FDA413D6A9A3DC"
+    }
+  },
+  "controlledMean": {
+    "declaredControlledViews": true,
+    "paired": {
+      "metric": "tokens",
+      "population": 3,
+      "completePairs": 2,
+      "comparable": 2,
+      "availableBoth": 2,
+      "excluded": 1,
+      "denominator": 2,
+      "meanDelta": -20,
+      "exclusions": {
+        "PAIR_NOT_COMPLETE": 1,
+        "NON_COMPARABLE": 0,
+        "NOT_ELIGIBLE": 0,
+        "UNAVAILABLE": 0
+      }
+    },
+    "unpairedDifference": -336.6666666666667
+  },
+  "oracleControls": [
+    {
+      "baseline": "PASS",
+      "multiAgent": "PASS",
+      "outcome": "BOTH_PASS"
+    },
+    {
+      "baseline": "PASS",
+      "multiAgent": "FAIL",
+      "outcome": "BASELINE_ONLY_PASS"
+    },
+    {
+      "baseline": "FAIL",
+      "multiAgent": "PASS",
+      "outcome": "MULTI_AGENT_ONLY_PASS"
+    },
+    {
+      "baseline": "FAIL",
+      "multiAgent": "FAIL",
+      "outcome": "BOTH_FAIL"
+    },
+    {
+      "baseline": "NOT_AVAILABLE",
+      "multiAgent": "PASS",
+      "outcome": null
+    },
+    {
+      "baseline": "EXECUTION_ERROR",
+      "multiAgent": "FAIL",
+      "outcome": null
+    },
+    {
+      "baseline": "BLOCKED",
+      "multiAgent": "PASS",
+      "outcome": null
+    }
+  ],
+  "buildControls": {
+    "counts": {
+      "COMPLETE/INCOMPLETE": 1,
+      "UNAVAILABLE/COMPLETE": 1
+    },
+    "denominator": 2,
+    "excluded": 0
+  },
+  "realRoundtrip": {
+    "singleton": [
+      {
+        "runId": "3cad7c29-1a64-45f0-aca2-83dfd7e4eb7b",
+        "replication": {
+          "experimentId": "f7b1a2cd-7b17-4c87-be01-4b0464f8fd26",
+          "replicateId": "73a969db-a04b-4516-9f5a-ac0565f2462a",
+          "blockId": "e02435a4-0b7c-4ec5-a1ff-74fabd2ae00f",
+          "treatmentOrder": 1
+        }
+      },
+      {
+        "runId": "8873ef3f-b32f-474b-9384-f38fa97eac37",
+        "replication": {
+          "experimentId": "2ac613cd-2057-4ea2-a0de-aa66570aae78",
+          "replicateId": "20835720-05bb-44de-86b7-53b58439e080",
+          "blockId": "4cf39bc5-2e88-41cb-a7da-bc5f53f8a18d",
+          "treatmentOrder": 1
+        }
+      }
+    ],
+    "planned": [
+      {
+        "mode": "BASELINE",
+        "replication": {
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "replicateId": "67e8436e-de7d-441a-97e9-c92b852f8aa9",
+          "treatmentOrder": 1
+        }
+      },
+      {
+        "mode": "MULTI_AGENT",
+        "replication": {
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "replicateId": "67e8436e-de7d-441a-97e9-c92b852f8aa9",
+          "treatmentOrder": 2
+        }
+      }
+    ],
+    "original": {
+      "pairingKind": "V5_AUTHORITATIVE",
+      "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+      "deltaDirection": "MULTI_AGENT_MINUS_BASELINE",
+      "oracleObservationScope": "LAST_AUTONOMOUS_SEMANTIC_ITERATION_OR_EARLY_TECHNICAL_GATE",
+      "ledger": {
+        "totalV5Runs": 2,
+        "candidateGroups": 1,
+        "completePairs": 1,
+        "nonComparablePairs": 0,
+        "states": {
+          "COMPLETE": {
+            "runs": 2,
+            "groups": 1
+          },
+          "BASELINE_ONLY": {
+            "runs": 0,
+            "groups": 0
+          },
+          "MULTI_AGENT_ONLY": {
+            "runs": 0,
+            "groups": 0
+          },
+          "DUPLICATE_TREATMENT": {
+            "runs": 0,
+            "groups": 0
+          },
+          "IDENTITY_MISMATCH": {
+            "runs": 0,
+            "groups": 0
+          }
+        },
+        "treatmentOrders": {
+          "BASELINE:1": 1,
+          "MULTI_AGENT:2": 1
+        }
+      },
+      "pairs": [
+        {
+          "authoritativePairKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\",\"67e8436e-de7d-441a-97e9-c92b852f8aa9\"]",
+          "pairingKind": "V5_AUTHORITATIVE",
+          "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "replicateId": "67e8436e-de7d-441a-97e9-c92b852f8aa9",
+          "completeness": "COMPLETE",
+          "comparability": "COMPARABLE",
+          "exclusionReasons": [],
+          "members": [
+            {
+              "runId": "c118ad46-7bca-4e49-a732-258c25556be7",
+              "mode": "BASELINE",
+              "treatmentOrder": 1
+            },
+            {
+              "runId": "bafcbad3-72fb-41db-9a80-07165b0d0786",
+              "mode": "MULTI_AGENT",
+              "treatmentOrder": 2
+            }
+          ],
+          "comparable": true,
+          "numeric": [
+            {
+              "metric": "tokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "successfulTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "verifiedTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "promptTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "completionTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "inferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "coderInferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "reviewerInferenceDurationMs",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "oracleDurationMs",
+              "baseline": 2164.01,
+              "multiAgent": 2176.51,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 12.5
+            },
+            {
+              "metric": "totalDurationMs",
+              "baseline": 3779.35,
+              "multiAgent": 3655.64,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -123.71000000000004
+            },
+            {
+              "metric": "orchestrationOverheadMs",
+              "baseline": 624,
+              "multiAgent": 547,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -77
+            },
+            {
+              "metric": "semanticIterations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "technicalAttempts",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderInvocations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerInvocations",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "candidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "appliedCandidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "residualSastCount",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            }
+          ],
+          "autonomousOutcome": "MULTI_AGENT_ONLY_SUCCESS",
+          "oracleObservations": [
+            {
+              "oracle": "APPLICABILITY",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "BUILD_SYNTAX",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "SEMGREP",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "FUNCTIONAL_TEST",
+              "baseline": "FAIL",
+              "multiAgent": "PASS",
+              "outcome": "MULTI_AGENT_ONLY_PASS",
+              "exclusion": null
+            }
+          ],
+          "humanAugmented": {
+            "baseline": false,
+            "multiAgent": false
+          },
+          "buildCoverage": {
+            "baseline": "COMPLETE",
+            "multiAgent": "COMPLETE"
+          }
+        }
+      ],
+      "numeric": [
+        {
+          "metric": "tokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "successfulTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 1,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "verifiedTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 1,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "promptTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "completionTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "inferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "oracleDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 12.5,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "totalDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": -123.71000000000004,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "orchestrationOverheadMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": -77,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "semanticIterations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "technicalAttempts",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInvocations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInvocations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "candidates",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "appliedCandidates",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "residualSastCount",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processAddedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processDeletedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalAddedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalDeletedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processCodeChurnLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalCodeChurnLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        }
+      ],
+      "autonomous": {
+        "counts": {
+          "BOTH_SUCCESS": 0,
+          "BASELINE_ONLY_SUCCESS": 0,
+          "MULTI_AGENT_ONLY_SUCCESS": 1,
+          "BOTH_FAILURE": 0
+        },
+        "denominator": 1,
+        "excluded": 0
+      },
+      "oracles": [
+        {
+          "oracle": "APPLICABILITY",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "BUILD_SYNTAX",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "SEMGREP",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "FUNCTIONAL_TEST",
+          "counts": {
+            "BOTH_PASS": 0,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 1,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        }
+      ],
+      "buildCoverage": {
+        "counts": {
+          "COMPLETE/COMPLETE": 1
+        },
+        "denominator": 1,
+        "excluded": 0
+      },
+      "blocks": [
+        {
+          "blockKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\"]",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "totalV5Runs": 2,
+          "candidateGroups": 1,
+          "completePairs": 1,
+          "nonComparablePairs": 0,
+          "states": {
+            "COMPLETE": {
+              "runs": 2,
+              "groups": 1
+            },
+            "BASELINE_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "MULTI_AGENT_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "DUPLICATE_TREATMENT": {
+              "runs": 0,
+              "groups": 0
+            },
+            "IDENTITY_MISMATCH": {
+              "runs": 0,
+              "groups": 0
+            }
+          },
+          "treatmentOrders": {
+            "BASELINE:1": 1,
+            "MULTI_AGENT:2": 1
+          }
+        }
+      ]
+    },
+    "afterHuman": {
+      "pairingKind": "V5_AUTHORITATIVE",
+      "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+      "deltaDirection": "MULTI_AGENT_MINUS_BASELINE",
+      "oracleObservationScope": "LAST_AUTONOMOUS_SEMANTIC_ITERATION_OR_EARLY_TECHNICAL_GATE",
+      "ledger": {
+        "totalV5Runs": 2,
+        "candidateGroups": 1,
+        "completePairs": 1,
+        "nonComparablePairs": 0,
+        "states": {
+          "COMPLETE": {
+            "runs": 2,
+            "groups": 1
+          },
+          "BASELINE_ONLY": {
+            "runs": 0,
+            "groups": 0
+          },
+          "MULTI_AGENT_ONLY": {
+            "runs": 0,
+            "groups": 0
+          },
+          "DUPLICATE_TREATMENT": {
+            "runs": 0,
+            "groups": 0
+          },
+          "IDENTITY_MISMATCH": {
+            "runs": 0,
+            "groups": 0
+          }
+        },
+        "treatmentOrders": {
+          "BASELINE:1": 1,
+          "MULTI_AGENT:2": 1
+        }
+      },
+      "pairs": [
+        {
+          "authoritativePairKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\",\"67e8436e-de7d-441a-97e9-c92b852f8aa9\"]",
+          "pairingKind": "V5_AUTHORITATIVE",
+          "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "replicateId": "67e8436e-de7d-441a-97e9-c92b852f8aa9",
+          "completeness": "COMPLETE",
+          "comparability": "COMPARABLE",
+          "exclusionReasons": [],
+          "members": [
+            {
+              "runId": "c118ad46-7bca-4e49-a732-258c25556be7",
+              "mode": "BASELINE",
+              "treatmentOrder": 1
+            },
+            {
+              "runId": "bafcbad3-72fb-41db-9a80-07165b0d0786",
+              "mode": "MULTI_AGENT",
+              "treatmentOrder": 2
+            }
+          ],
+          "comparable": true,
+          "numeric": [
+            {
+              "metric": "tokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "successfulTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "verifiedTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "promptTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "completionTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "inferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "coderInferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "reviewerInferenceDurationMs",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "oracleDurationMs",
+              "baseline": 2164.01,
+              "multiAgent": 2176.51,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 12.5
+            },
+            {
+              "metric": "totalDurationMs",
+              "baseline": 3779.35,
+              "multiAgent": 3655.64,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -123.71000000000004
+            },
+            {
+              "metric": "orchestrationOverheadMs",
+              "baseline": 624,
+              "multiAgent": 547,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -77
+            },
+            {
+              "metric": "semanticIterations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "technicalAttempts",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderInvocations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerInvocations",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "candidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "appliedCandidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "residualSastCount",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            }
+          ],
+          "autonomousOutcome": "MULTI_AGENT_ONLY_SUCCESS",
+          "oracleObservations": [
+            {
+              "oracle": "APPLICABILITY",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "BUILD_SYNTAX",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "SEMGREP",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "FUNCTIONAL_TEST",
+              "baseline": "FAIL",
+              "multiAgent": "PASS",
+              "outcome": "MULTI_AGENT_ONLY_PASS",
+              "exclusion": null
+            }
+          ],
+          "humanAugmented": {
+            "baseline": true,
+            "multiAgent": false
+          },
+          "buildCoverage": {
+            "baseline": "COMPLETE",
+            "multiAgent": "COMPLETE"
+          }
+        }
+      ],
+      "numeric": [
+        {
+          "metric": "tokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "successfulTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 1,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "verifiedTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 1,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "promptTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "completionTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerTokens",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "inferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInferenceDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "oracleDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 12.5,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "totalDurationMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": -123.71000000000004,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "orchestrationOverheadMs",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": -77,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "semanticIterations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "technicalAttempts",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInvocations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInvocations",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "candidates",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "appliedCandidates",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "residualSastCount",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processAddedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processDeletedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalAddedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalDeletedLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processCodeChurnLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalCodeChurnLines",
+          "population": 1,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 0,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 0,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        }
+      ],
+      "autonomous": {
+        "counts": {
+          "BOTH_SUCCESS": 0,
+          "BASELINE_ONLY_SUCCESS": 0,
+          "MULTI_AGENT_ONLY_SUCCESS": 1,
+          "BOTH_FAILURE": 0
+        },
+        "denominator": 1,
+        "excluded": 0
+      },
+      "oracles": [
+        {
+          "oracle": "APPLICABILITY",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "BUILD_SYNTAX",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "SEMGREP",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        },
+        {
+          "oracle": "FUNCTIONAL_TEST",
+          "counts": {
+            "BOTH_PASS": 0,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 1,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 0
+        }
+      ],
+      "buildCoverage": {
+        "counts": {
+          "COMPLETE/COMPLETE": 1
+        },
+        "denominator": 1,
+        "excluded": 0
+      },
+      "blocks": [
+        {
+          "blockKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\"]",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "totalV5Runs": 2,
+          "candidateGroups": 1,
+          "completePairs": 1,
+          "nonComparablePairs": 0,
+          "states": {
+            "COMPLETE": {
+              "runs": 2,
+              "groups": 1
+            },
+            "BASELINE_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "MULTI_AGENT_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "DUPLICATE_TREATMENT": {
+              "runs": 0,
+              "groups": 0
+            },
+            "IDENTITY_MISMATCH": {
+              "runs": 0,
+              "groups": 0
+            }
+          },
+          "treatmentOrders": {
+            "BASELINE:1": 1,
+            "MULTI_AGENT:2": 1
+          }
+        }
+      ]
+    },
+    "rawTotal": 6,
+    "rawAnalytics": {
+      "totalRuns": 6,
+      "eligibleRuns": 6,
+      "autonomousSuccessCount": 3,
+      "autonomousFailureCount": 3,
+      "humanAugmentedCount": 1,
+      "autonomousFailureNotFinalizedCount": 2,
+      "autonomousFailureHumanAugmentedCount": 1,
+      "finalizationRejectedCount": 0,
+      "comparableCount": 6,
+      "notComparableCount": 0,
+      "unknownComparabilityCount": 0,
+      "autonomousSuccess": {
+        "population": 6,
+        "included": 6,
+        "excluded": 0,
+        "numerator": 3,
+        "denominator": 6,
+        "value": 50,
+        "exclusions": {
+          "UNAVAILABLE": 0,
+          "NOT_COMPARABLE": 0,
+          "LEGACY_UNKNOWN": 0,
+          "INVALID_FOR_METRIC": 0,
+          "NOT_ELIGIBLE": 0
+        }
+      },
+      "humanAugmented": {
+        "population": 6,
+        "included": 6,
+        "excluded": 0,
+        "numerator": 1,
+        "denominator": 6,
+        "value": 16.666666666666664,
+        "exclusions": {
+          "UNAVAILABLE": 0,
+          "NOT_COMPARABLE": 0,
+          "LEGACY_UNKNOWN": 0,
+          "INVALID_FOR_METRIC": 0,
+          "NOT_ELIGIBLE": 0
+        }
+      },
+      "approvedHumanAugmented": {
+        "population": 6,
+        "included": 1,
+        "excluded": 5,
+        "numerator": 1,
+        "denominator": 1,
+        "value": 100,
+        "exclusions": {
+          "UNAVAILABLE": 0,
+          "NOT_COMPARABLE": 0,
+          "LEGACY_UNKNOWN": 0,
+          "INVALID_FOR_METRIC": 0,
+          "NOT_ELIGIBLE": 5
+        }
+      },
+      "metrics": {
+        "tokens": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 2,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "successfulTokens": {
+          "population": 6,
+          "included": 2,
+          "excluded": 4,
+          "numerator": 0,
+          "denominator": 2,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 1,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 3
+          }
+        },
+        "verifiedTokens": {
+          "population": 6,
+          "included": 2,
+          "excluded": 4,
+          "numerator": 0,
+          "denominator": 2,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 1,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 3
+          }
+        },
+        "promptTokens": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 2,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "completionTokens": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 2,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "coderTokens": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "reviewerTokens": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 2,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "inferenceDurationMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 7.50370000001858,
+          "denominator": 6,
+          "value": 1.2506166666697633,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "coderInferenceDurationMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 7.5063000000372995,
+          "denominator": 6,
+          "value": 1.2510500000062166,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "reviewerInferenceDurationMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "oracleDurationMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 12629.840000000002,
+          "denominator": 6,
+          "value": 2104.973333333334,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "totalDurationMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 21748.09,
+          "denominator": 6,
+          "value": 3624.681666666667,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "orchestrationOverheadMs": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 3545,
+          "denominator": 6,
+          "value": 590.8333333333334,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "semanticIterations": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "technicalAttempts": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "coderInvocations": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "reviewerInvocations": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 0,
+          "denominator": 4,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "candidates": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "appliedCandidates": {
+          "population": 6,
+          "included": 4,
+          "excluded": 2,
+          "numerator": 4,
+          "denominator": 4,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 2,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "residualSastCount": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "processAddedLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 6,
+          "denominator": 6,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "processDeletedLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 6,
+          "denominator": 6,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "finalAddedLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 6,
+          "denominator": 6,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "finalDeletedLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 6,
+          "denominator": 6,
+          "value": 1,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "processCodeChurnLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 12,
+          "denominator": 6,
+          "value": 2,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "finalCodeChurnLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 12,
+          "denominator": 6,
+          "value": 2,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        }
+      },
+      "oracles": {
+        "APPLICABILITY": {
+          "states": {
+            "PASS": 6,
+            "FAIL": 0,
+            "NOT_AVAILABLE": 0,
+            "EXECUTION_ERROR": 0,
+            "BLOCKED": 0
+          },
+          "passRate": {
+            "population": 6,
+            "included": 6,
+            "excluded": 0,
+            "numerator": 6,
+            "denominator": 6,
+            "value": 100,
+            "exclusions": {
+              "UNAVAILABLE": 0,
+              "NOT_COMPARABLE": 0,
+              "LEGACY_UNKNOWN": 0,
+              "INVALID_FOR_METRIC": 0,
+              "NOT_ELIGIBLE": 0
+            }
+          }
+        },
+        "BUILD_SYNTAX": {
+          "states": {
+            "PASS": 6,
+            "FAIL": 0,
+            "NOT_AVAILABLE": 0,
+            "EXECUTION_ERROR": 0,
+            "BLOCKED": 0
+          },
+          "passRate": {
+            "population": 6,
+            "included": 6,
+            "excluded": 0,
+            "numerator": 6,
+            "denominator": 6,
+            "value": 100,
+            "exclusions": {
+              "UNAVAILABLE": 0,
+              "NOT_COMPARABLE": 0,
+              "LEGACY_UNKNOWN": 0,
+              "INVALID_FOR_METRIC": 0,
+              "NOT_ELIGIBLE": 0
+            }
+          }
+        },
+        "SEMGREP": {
+          "states": {
+            "PASS": 6,
+            "FAIL": 0,
+            "NOT_AVAILABLE": 0,
+            "EXECUTION_ERROR": 0,
+            "BLOCKED": 0
+          },
+          "passRate": {
+            "population": 6,
+            "included": 6,
+            "excluded": 0,
+            "numerator": 6,
+            "denominator": 6,
+            "value": 100,
+            "exclusions": {
+              "UNAVAILABLE": 0,
+              "NOT_COMPARABLE": 0,
+              "LEGACY_UNKNOWN": 0,
+              "INVALID_FOR_METRIC": 0,
+              "NOT_ELIGIBLE": 0
+            }
+          }
+        },
+        "FUNCTIONAL_TEST": {
+          "states": {
+            "PASS": 3,
+            "FAIL": 3,
+            "NOT_AVAILABLE": 0,
+            "EXECUTION_ERROR": 0,
+            "BLOCKED": 0
+          },
+          "passRate": {
+            "population": 6,
+            "included": 6,
+            "excluded": 0,
+            "numerator": 3,
+            "denominator": 6,
+            "value": 50,
+            "exclusions": {
+              "UNAVAILABLE": 0,
+              "NOT_COMPARABLE": 0,
+              "LEGACY_UNKNOWN": 0,
+              "INVALID_FOR_METRIC": 0,
+              "NOT_ELIGIBLE": 0
+            }
+          }
+        }
+      },
+      "buildCoverage": {
+        "UNAVAILABLE": 0,
+        "COMPLETE": 4,
+        "INCOMPLETE": 0
+      },
+      "grounding": {
+        "processLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "processHunks": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "finalLines": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        },
+        "finalHunks": {
+          "population": 6,
+          "included": 6,
+          "excluded": 0,
+          "numerator": 0,
+          "denominator": 6,
+          "value": 0,
+          "exclusions": {
+            "UNAVAILABLE": 0,
+            "NOT_COMPARABLE": 0,
+            "LEGACY_UNKNOWN": 0,
+            "INVALID_FOR_METRIC": 0,
+            "NOT_ELIGIBLE": 0
+          }
+        }
+      },
+      "failureBreakdown": {}
+    },
+    "authoritative": {
+      "pairingKind": "V5_AUTHORITATIVE",
+      "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+      "deltaDirection": "MULTI_AGENT_MINUS_BASELINE",
+      "oracleObservationScope": "LAST_AUTONOMOUS_SEMANTIC_ITERATION_OR_EARLY_TECHNICAL_GATE",
+      "ledger": {
+        "totalV5Runs": 4,
+        "candidateGroups": 3,
+        "completePairs": 1,
+        "nonComparablePairs": 0,
+        "states": {
+          "COMPLETE": {
+            "runs": 2,
+            "groups": 1
+          },
+          "BASELINE_ONLY": {
+            "runs": 1,
+            "groups": 1
+          },
+          "MULTI_AGENT_ONLY": {
+            "runs": 1,
+            "groups": 1
+          },
+          "DUPLICATE_TREATMENT": {
+            "runs": 0,
+            "groups": 0
+          },
+          "IDENTITY_MISMATCH": {
+            "runs": 0,
+            "groups": 0
+          }
+        },
+        "treatmentOrders": {
+          "BASELINE:1": 2,
+          "MULTI_AGENT:1": 1,
+          "MULTI_AGENT:2": 1
+        }
+      },
+      "pairs": [
+        {
+          "authoritativePairKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\",\"67e8436e-de7d-441a-97e9-c92b852f8aa9\"]",
+          "pairingKind": "V5_AUTHORITATIVE",
+          "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "replicateId": "67e8436e-de7d-441a-97e9-c92b852f8aa9",
+          "completeness": "COMPLETE",
+          "comparability": "COMPARABLE",
+          "exclusionReasons": [],
+          "members": [
+            {
+              "runId": "c118ad46-7bca-4e49-a732-258c25556be7",
+              "mode": "BASELINE",
+              "treatmentOrder": 1
+            },
+            {
+              "runId": "bafcbad3-72fb-41db-9a80-07165b0d0786",
+              "mode": "MULTI_AGENT",
+              "treatmentOrder": 2
+            }
+          ],
+          "comparable": true,
+          "numeric": [
+            {
+              "metric": "tokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "successfulTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "verifiedTokens",
+              "baseline": null,
+              "multiAgent": 0,
+              "bothAvailable": false,
+              "exclusion": "NOT_ELIGIBLE",
+              "delta": null
+            },
+            {
+              "metric": "promptTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "completionTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerTokens",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "inferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "coderInferenceDurationMs",
+              "baseline": 0.9886999999871477,
+              "multiAgent": 2.6124000000127126,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 1.6237000000255648
+            },
+            {
+              "metric": "reviewerInferenceDurationMs",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "oracleDurationMs",
+              "baseline": 2164.01,
+              "multiAgent": 2176.51,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 12.5
+            },
+            {
+              "metric": "totalDurationMs",
+              "baseline": 3779.35,
+              "multiAgent": 3655.64,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -123.71000000000004
+            },
+            {
+              "metric": "orchestrationOverheadMs",
+              "baseline": 624,
+              "multiAgent": 547,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": -77
+            },
+            {
+              "metric": "semanticIterations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "technicalAttempts",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "coderInvocations",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "reviewerInvocations",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "candidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "appliedCandidates",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "residualSastCount",
+              "baseline": 0,
+              "multiAgent": 0,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalAddedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalDeletedLines",
+              "baseline": 1,
+              "multiAgent": 1,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "processCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            },
+            {
+              "metric": "finalCodeChurnLines",
+              "baseline": 2,
+              "multiAgent": 2,
+              "bothAvailable": true,
+              "exclusion": null,
+              "delta": 0
+            }
+          ],
+          "autonomousOutcome": "MULTI_AGENT_ONLY_SUCCESS",
+          "oracleObservations": [
+            {
+              "oracle": "APPLICABILITY",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "BUILD_SYNTAX",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "SEMGREP",
+              "baseline": "PASS",
+              "multiAgent": "PASS",
+              "outcome": "BOTH_PASS",
+              "exclusion": null
+            },
+            {
+              "oracle": "FUNCTIONAL_TEST",
+              "baseline": "FAIL",
+              "multiAgent": "PASS",
+              "outcome": "MULTI_AGENT_ONLY_PASS",
+              "exclusion": null
+            }
+          ],
+          "humanAugmented": {
+            "baseline": true,
+            "multiAgent": false
+          },
+          "buildCoverage": {
+            "baseline": "COMPLETE",
+            "multiAgent": "COMPLETE"
+          }
+        },
+        {
+          "authoritativePairKey": "[\"2ac613cd-2057-4ea2-a0de-aa66570aae78\",\"4cf39bc5-2e88-41cb-a7da-bc5f53f8a18d\",\"20835720-05bb-44de-86b7-53b58439e080\"]",
+          "pairingKind": "V5_AUTHORITATIVE",
+          "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+          "experimentId": "2ac613cd-2057-4ea2-a0de-aa66570aae78",
+          "blockId": "4cf39bc5-2e88-41cb-a7da-bc5f53f8a18d",
+          "replicateId": "20835720-05bb-44de-86b7-53b58439e080",
+          "completeness": "MULTI_AGENT_ONLY",
+          "comparability": "NOT_APPLICABLE",
+          "exclusionReasons": [
+            "MISSING_TREATMENT"
+          ],
+          "members": [
+            {
+              "runId": "8873ef3f-b32f-474b-9384-f38fa97eac37",
+              "mode": "MULTI_AGENT",
+              "treatmentOrder": 1
+            }
+          ],
+          "comparable": false,
+          "numeric": [
+            {
+              "metric": "tokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "successfulTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "verifiedTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "promptTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "completionTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "inferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderInferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerInferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "oracleDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "totalDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "orchestrationOverheadMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "semanticIterations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "technicalAttempts",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderInvocations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerInvocations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "candidates",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "appliedCandidates",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "residualSastCount",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processAddedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processDeletedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalAddedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalDeletedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processCodeChurnLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalCodeChurnLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            }
+          ],
+          "autonomousOutcome": null,
+          "oracleObservations": [
+            {
+              "oracle": "APPLICABILITY",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "BUILD_SYNTAX",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "SEMGREP",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "FUNCTIONAL_TEST",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            }
+          ],
+          "humanAugmented": {
+            "baseline": null,
+            "multiAgent": null
+          },
+          "buildCoverage": {
+            "baseline": null,
+            "multiAgent": null
+          }
+        },
+        {
+          "authoritativePairKey": "[\"f7b1a2cd-7b17-4c87-be01-4b0464f8fd26\",\"e02435a4-0b7c-4ec5-a1ff-74fabd2ae00f\",\"73a969db-a04b-4516-9f5a-ac0565f2462a\"]",
+          "pairingKind": "V5_AUTHORITATIVE",
+          "convention": "PHASE_13_INTENTIONAL_SHARED_IDENTITY",
+          "experimentId": "f7b1a2cd-7b17-4c87-be01-4b0464f8fd26",
+          "blockId": "e02435a4-0b7c-4ec5-a1ff-74fabd2ae00f",
+          "replicateId": "73a969db-a04b-4516-9f5a-ac0565f2462a",
+          "completeness": "BASELINE_ONLY",
+          "comparability": "NOT_APPLICABLE",
+          "exclusionReasons": [
+            "MISSING_TREATMENT"
+          ],
+          "members": [
+            {
+              "runId": "3cad7c29-1a64-45f0-aca2-83dfd7e4eb7b",
+              "mode": "BASELINE",
+              "treatmentOrder": 1
+            }
+          ],
+          "comparable": false,
+          "numeric": [
+            {
+              "metric": "tokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "successfulTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "verifiedTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "promptTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "completionTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerTokens",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "inferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderInferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerInferenceDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "oracleDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "totalDurationMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "orchestrationOverheadMs",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "semanticIterations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "technicalAttempts",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "coderInvocations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "reviewerInvocations",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "candidates",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "appliedCandidates",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "residualSastCount",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processAddedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processDeletedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalAddedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalDeletedLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "processCodeChurnLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            },
+            {
+              "metric": "finalCodeChurnLines",
+              "baseline": null,
+              "multiAgent": null,
+              "bothAvailable": false,
+              "exclusion": "PAIR_NOT_COMPLETE",
+              "delta": null
+            }
+          ],
+          "autonomousOutcome": null,
+          "oracleObservations": [
+            {
+              "oracle": "APPLICABILITY",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "BUILD_SYNTAX",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "SEMGREP",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            },
+            {
+              "oracle": "FUNCTIONAL_TEST",
+              "baseline": null,
+              "multiAgent": null,
+              "outcome": null,
+              "exclusion": "PAIR_NOT_COMPLETE"
+            }
+          ],
+          "humanAugmented": {
+            "baseline": null,
+            "multiAgent": null
+          },
+          "buildCoverage": {
+            "baseline": null,
+            "multiAgent": null
+          }
+        }
+      ],
+      "numeric": [
+        {
+          "metric": "tokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "successfulTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 3,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "verifiedTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 0,
+          "excluded": 3,
+          "denominator": 0,
+          "meanDelta": null,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 1,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "promptTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "completionTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerTokens",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "inferenceDurationMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInferenceDurationMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 1.6237000000255648,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInferenceDurationMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "oracleDurationMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 12.5,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "totalDurationMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": -123.71000000000004,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "orchestrationOverheadMs",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": -77,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "semanticIterations",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "technicalAttempts",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "coderInvocations",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "reviewerInvocations",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "candidates",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "appliedCandidates",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "residualSastCount",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processAddedLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processDeletedLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalAddedLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalDeletedLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "processCodeChurnLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        },
+        {
+          "metric": "finalCodeChurnLines",
+          "population": 3,
+          "completePairs": 1,
+          "comparable": 1,
+          "availableBoth": 1,
+          "excluded": 2,
+          "denominator": 1,
+          "meanDelta": 0,
+          "exclusions": {
+            "PAIR_NOT_COMPLETE": 2,
+            "NON_COMPARABLE": 0,
+            "NOT_ELIGIBLE": 0,
+            "UNAVAILABLE": 0
+          }
+        }
+      ],
+      "autonomous": {
+        "counts": {
+          "BOTH_SUCCESS": 0,
+          "BASELINE_ONLY_SUCCESS": 0,
+          "MULTI_AGENT_ONLY_SUCCESS": 1,
+          "BOTH_FAILURE": 0
+        },
+        "denominator": 1,
+        "excluded": 2
+      },
+      "oracles": [
+        {
+          "oracle": "APPLICABILITY",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 2
+        },
+        {
+          "oracle": "BUILD_SYNTAX",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 2
+        },
+        {
+          "oracle": "SEMGREP",
+          "counts": {
+            "BOTH_PASS": 1,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 0,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 2
+        },
+        {
+          "oracle": "FUNCTIONAL_TEST",
+          "counts": {
+            "BOTH_PASS": 0,
+            "BASELINE_ONLY_PASS": 0,
+            "MULTI_AGENT_ONLY_PASS": 1,
+            "BOTH_FAIL": 0
+          },
+          "denominator": 1,
+          "excluded": 2
+        }
+      ],
+      "buildCoverage": {
+        "counts": {
+          "COMPLETE/COMPLETE": 1
+        },
+        "denominator": 1,
+        "excluded": 2
+      },
+      "blocks": [
+        {
+          "blockKey": "[\"09bccf8d-2688-4682-b7a4-186e9d83e2c8\",\"154a8f5c-48ff-473e-b686-1d9c2eaaa783\"]",
+          "experimentId": "09bccf8d-2688-4682-b7a4-186e9d83e2c8",
+          "blockId": "154a8f5c-48ff-473e-b686-1d9c2eaaa783",
+          "totalV5Runs": 2,
+          "candidateGroups": 1,
+          "completePairs": 1,
+          "nonComparablePairs": 0,
+          "states": {
+            "COMPLETE": {
+              "runs": 2,
+              "groups": 1
+            },
+            "BASELINE_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "MULTI_AGENT_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "DUPLICATE_TREATMENT": {
+              "runs": 0,
+              "groups": 0
+            },
+            "IDENTITY_MISMATCH": {
+              "runs": 0,
+              "groups": 0
+            }
+          },
+          "treatmentOrders": {
+            "BASELINE:1": 1,
+            "MULTI_AGENT:2": 1
+          }
+        },
+        {
+          "blockKey": "[\"2ac613cd-2057-4ea2-a0de-aa66570aae78\",\"4cf39bc5-2e88-41cb-a7da-bc5f53f8a18d\"]",
+          "experimentId": "2ac613cd-2057-4ea2-a0de-aa66570aae78",
+          "blockId": "4cf39bc5-2e88-41cb-a7da-bc5f53f8a18d",
+          "totalV5Runs": 1,
+          "candidateGroups": 1,
+          "completePairs": 0,
+          "nonComparablePairs": 0,
+          "states": {
+            "COMPLETE": {
+              "runs": 0,
+              "groups": 0
+            },
+            "BASELINE_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "MULTI_AGENT_ONLY": {
+              "runs": 1,
+              "groups": 1
+            },
+            "DUPLICATE_TREATMENT": {
+              "runs": 0,
+              "groups": 0
+            },
+            "IDENTITY_MISMATCH": {
+              "runs": 0,
+              "groups": 0
+            }
+          },
+          "treatmentOrders": {
+            "MULTI_AGENT:1": 1
+          }
+        },
+        {
+          "blockKey": "[\"f7b1a2cd-7b17-4c87-be01-4b0464f8fd26\",\"e02435a4-0b7c-4ec5-a1ff-74fabd2ae00f\"]",
+          "experimentId": "f7b1a2cd-7b17-4c87-be01-4b0464f8fd26",
+          "blockId": "e02435a4-0b7c-4ec5-a1ff-74fabd2ae00f",
+          "totalV5Runs": 1,
+          "candidateGroups": 1,
+          "completePairs": 0,
+          "nonComparablePairs": 0,
+          "states": {
+            "COMPLETE": {
+              "runs": 0,
+              "groups": 0
+            },
+            "BASELINE_ONLY": {
+              "runs": 1,
+              "groups": 1
+            },
+            "MULTI_AGENT_ONLY": {
+              "runs": 0,
+              "groups": 0
+            },
+            "DUPLICATE_TREATMENT": {
+              "runs": 0,
+              "groups": 0
+            },
+            "IDENTITY_MISMATCH": {
+              "runs": 0,
+              "groups": 0
+            }
+          },
+          "treatmentOrders": {
+            "BASELINE:1": 1
+          }
+        }
+      ]
+    },
+    "legacyKind": "LEGACY_HEURISTIC",
+    "callsBefore": [
+      6,
+      4,
+      0,
+      0,
+      1,
+      4,
+      5,
+      4,
+      5,
+      5,
+      5,
+      4,
+      4
+    ],
+    "callsAfter": [
+      6,
+      4,
+      0,
+      0,
+      1,
+      4,
+      5,
+      4,
+      5,
+      5,
+      5,
+      4,
+      4
+    ]
+  },
+  "denominatorLedger": [
+    {
+      "metric": "tokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "successfulTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 0,
+      "excluded": 3,
+      "denominator": 0
+    },
+    {
+      "metric": "verifiedTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 0,
+      "excluded": 3,
+      "denominator": 0
+    },
+    {
+      "metric": "promptTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "completionTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "coderTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "reviewerTokens",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "inferenceDurationMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "coderInferenceDurationMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "reviewerInferenceDurationMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "oracleDurationMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "totalDurationMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "orchestrationOverheadMs",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "semanticIterations",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "technicalAttempts",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "coderInvocations",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "reviewerInvocations",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "candidates",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "appliedCandidates",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "residualSastCount",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "processAddedLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "processDeletedLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "finalAddedLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "finalDeletedLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "processCodeChurnLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    },
+    {
+      "metric": "finalCodeChurnLines",
+      "completePairs": 1,
+      "comparable": 1,
+      "availableBoth": 1,
+      "excluded": 2,
+      "denominator": 1
+    }
+  ],
+  "criteria": [
+    {
+      "number": 1,
+      "criterion": "semantics ReplicationIdentity ricostruite;",
+      "status": "PASS",
+      "evidence": "Report sections 2-3; preliminary identity proof (2 tests)."
+    },
+    {
+      "number": 2,
+      "criterion": "authoritative pair key documentata;",
+      "status": "PASS",
+      "evidence": "Report sections 2-3; preliminary identity proof (2 tests)."
+    },
+    {
+      "number": 3,
+      "criterion": "experiment boundary applicato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 4,
+      "criterion": "replicate identity applicata;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 5,
+      "criterion": "block identity applicata;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 6,
+      "criterion": "treatment order preservato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 7,
+      "criterion": "exactly-one BASELINE richiesto;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 8,
+      "criterion": "exactly-one MULTI_AGENT richiesto;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 9,
+      "criterion": "complete pair rappresentato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 10,
+      "criterion": "Baseline-only rappresentato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 11,
+      "criterion": "Multi-Agent-only rappresentato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 12,
+      "criterion": "duplicate Baseline rilevato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 13,
+      "criterion": "duplicate Multi-Agent rilevato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 14,
+      "criterion": "duplicate run identity rilevato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 15,
+      "criterion": "nessun latest-wins nel path V5;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 16,
+      "criterion": "nessun timestamp pairing V5;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 17,
+      "criterion": "fixture mismatch rilevato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 18,
+      "criterion": "config mismatch rilevato;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 19,
+      "criterion": "mode mismatch fail-closed;",
+      "status": "PASS",
+      "evidence": "Report sections 5-8; AuthoritativePairIdentity and PairedAnalytics passing assertions."
+    },
+    {
+      "number": 20,
+      "criterion": "incomplete pairs non rimossi dai raw analytics;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 21,
+      "criterion": "pairing completeness distinta da comparability;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 22,
+      "criterion": "metric availability distinta dalla pair completeness;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 23,
+      "criterion": "paired numeric denominator metric-specific;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 24,
+      "criterion": "paired autonomous denominator corretto;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 25,
+      "criterion": "autonomous paired outcome categoriale;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 26,
+      "criterion": "Human-Augmented non cambia autonomous paired outcome;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 27,
+      "criterion": "paired delta direction documentata;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 28,
+      "criterion": "paired delta = Multi-Agent - Baseline o convenzione frozen verificata;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 29,
+      "criterion": "observed zero incluso;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 30,
+      "criterion": "unavailable escluso;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 31,
+      "criterion": "denominator zero → unavailable;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 32,
+      "criterion": "nessun NaN;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 33,
+      "criterion": "nessun Infinity;",
+      "status": "PASS",
+      "evidence": "Report sections 10-17; metric-specific ledgers and 26-metric arithmetic/availability tests."
+    },
+    {
+      "number": 34,
+      "criterion": "tokens paired corretti;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 35,
+      "criterion": "inference duration paired corretta;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 36,
+      "criterion": "Oracle duration paired corretta;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 37,
+      "criterion": "semantic iterations paired corrette;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 38,
+      "criterion": "technical attempts paired corretti;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 39,
+      "criterion": "Coder invocations paired corrette;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 40,
+      "criterion": "Reviewer invocations paired corrette;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 41,
+      "criterion": "candidate counts paired corretti;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 42,
+      "criterion": "churn paired corretto dove disponibile;",
+      "status": "PASS",
+      "evidence": "PairedAnalytics: one passing controlled arithmetic test per NUMERIC_METRICS entry."
+    },
+    {
+      "number": 43,
+      "criterion": "Oracle paired states non collapsed;",
+      "status": "PASS",
+      "evidence": "Report sections 15-16; seven Oracle controls and categorical Build coverage controls."
+    },
+    {
+      "number": 44,
+      "criterion": "Build coverage paired states non collapsed;",
+      "status": "PASS",
+      "evidence": "Report sections 15-16; seven Oracle controls and categorical Build coverage controls."
+    },
+    {
+      "number": 45,
+      "criterion": "raw denominators Phase 9 invariati;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 46,
+      "criterion": "unpaired aggregates Phase 9 invariati;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 47,
+      "criterion": "paired denominator separato;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 48,
+      "criterion": "pair ledger contabilmente coerente;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 49,
+      "criterion": "metric ledger contabilmente coerente;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 50,
+      "criterion": "per-block counts disponibili;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 51,
+      "criterion": "replicate balance verificabile;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 52,
+      "criterion": "treatment order distribution disponibile;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 53,
+      "criterion": "mixed V1-V4/V5 non crea cross-version pair;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 54,
+      "criterion": "legacy pairing preservato;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 55,
+      "criterion": "legacy pairing distinto da authoritative V5;",
+      "status": "PASS",
+      "evidence": "Report sections 9, 17-20; mixed-version actual artifact and raw aggregate equality assertions."
+    },
+    {
+      "number": 56,
+      "criterion": "pairing output deterministic;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 57,
+      "criterion": "input order independence;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 58,
+      "criterion": "input immutability;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 59,
+      "criterion": "duplicate input non deduplicato silenziosamente;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 60,
+      "criterion": "real artifact pair test PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 61,
+      "criterion": "human-finalized pair roundtrip PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 62,
+      "criterion": "replay paired output deep-equal;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 63,
+      "criterion": "pairing non riesegue runtime;",
+      "status": "PASS",
+      "evidence": "Report sections 21-23; frozen/permuted input, duplicate, human roundtrip and runtime call-vector assertions."
+    },
+    {
+      "number": 64,
+      "criterion": "API pairing additiva;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 65,
+      "criterion": "frontend paired view distinta;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 66,
+      "criterion": "frontend paired denominator visibile;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 67,
+      "criterion": "frontend denominator zero unavailable;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 68,
+      "criterion": "frontend observed delta zero mostrato zero;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 69,
+      "criterion": "frontend non suggerisce causalità;",
+      "status": "PASS",
+      "evidence": "Report sections 24-25; actual HTTP summary equality, SSR assertions and browser measurements."
+    },
+    {
+      "number": 70,
+      "criterion": "paired mean delta non calcolato come difference of aggregate means;",
+      "status": "PASS",
+      "evidence": "Controlled mean: (+10-50)/2=-20; unpaired population difference=-336.6666666666667."
+    },
+    {
+      "number": 71,
+      "criterion": "paired success four-state test PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 13-16; categorical success/Oracle/coverage passing assertions."
+    },
+    {
+      "number": 72,
+      "criterion": "paired Oracle exclusion test PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 13-16; categorical success/Oracle/coverage passing assertions."
+    },
+    {
+      "number": 73,
+      "criterion": "Build coverage paired test PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 13-16; categorical success/Oracle/coverage passing assertions."
+    },
+    {
+      "number": 74,
+      "criterion": "Phase 8 regression PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 75,
+      "criterion": "Phase 9 regression PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 76,
+      "criterion": "Phase 10 regression PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 77,
+      "criterion": "Phase 11 full-suite behavior PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 78,
+      "criterion": "Phase 12 Q01-Q10 PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 79,
+      "criterion": "legacy regression PASS;",
+      "status": "PASS",
+      "evidence": "Frozen group counts validated in all three final complete suites."
+    },
+    {
+      "number": 80,
+      "criterion": "full suite first run PASS;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 81,
+      "criterion": "full suite stability run PASS;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 82,
+      "criterion": "randomized full suite PASS;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 83,
+      "criterion": "zero failed tests;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 84,
+      "criterion": "zero skipped core;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 85,
+      "criterion": "zero pending;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 86,
+      "criterion": "zero todo;",
+      "status": "PASS",
+      "evidence": "Three final full-suite JSON results: 97/1170 each; all assertions passed and no pending/todo/open handles."
+    },
+    {
+      "number": 87,
+      "criterion": "backend build PASS;",
+      "status": "PASS",
+      "evidence": "Both canonical build commands exited 0; final source hashes unchanged."
+    },
+    {
+      "number": 88,
+      "criterion": "client build PASS;",
+      "status": "PASS",
+      "evidence": "Both canonical build commands exited 0; final source hashes unchanged."
+    },
+    {
+      "number": 89,
+      "criterion": "source audit zero BUG;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 90,
+      "criterion": "experimentV5.ts unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 91,
+      "criterion": "ReplicationExecutionPlan unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 92,
+      "criterion": "runtime semantics unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 93,
+      "criterion": "persistence/replay unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 94,
+      "criterion": "raw analytics semantics unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 95,
+      "criterion": "frontend raw semantics unchanged;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 96,
+      "criterion": "no inferential statistics added;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 97,
+      "criterion": "no Phase 14 work started;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 98,
+      "criterion": "git diff limited to scope;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 99,
+      "criterion": "git diff check PASS;",
+      "status": "PASS",
+      "evidence": "Report sections 31-33; SHA256 baseline and scoped source audit, zero BUG, diff/whitespace checks."
+    },
+    {
+      "number": 100,
+      "criterion": "no new regression.",
+      "status": "PASS",
+      "evidence": "All final validations and original 100-criterion/report-shape checks passed."
+    }
+  ],
+  "reportValidation": {
+    "exactHeaders": 36,
+    "originalCriteriaVerbatim": 100,
+    "pass": 100,
+    "fail": 0,
+    "blocked": 0
+  }
+}

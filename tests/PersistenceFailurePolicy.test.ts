@@ -122,6 +122,9 @@ describe(
                         oracleDurationMs:
                             100,
 
+                        oracleDurationAvailable:
+                            true,
+
                         orchestrationOverheadMs:
                             10,
 

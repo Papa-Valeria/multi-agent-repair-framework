@@ -64,7 +64,9 @@ function passingReport(): TestExecutionReport {
     stderr: '',
     rawStdout: '2 passed',
     rawStderr: '',
-    executionDurationMs: 10
+    executionDurationMs: 10,
+    stdoutTruncated: false,
+    stderrTruncated: false
   };
 }
 
@@ -126,7 +128,7 @@ function applicabilityResult():
     summary: 'Patch applicabile.',
     evidence: {
       applyMode: 'GIT',
-      patchHash: 'patch-hash'
+      patchHash: 'a'.repeat(64)
     }
   };
 }
@@ -152,7 +154,9 @@ function buildSyntaxResult():
       exitCode: 0,
       timedOut: false,
       stdout: '',
-      stderr: ''
+      stderr: '',
+      stdoutTruncated: false,
+      stderrTruncated: false
     }
   };
 }
@@ -228,21 +232,25 @@ function passingVerdict():
 function telemetry():
   ComputationalTelemetry {
   return {
-    promptTokens: 0,
-    completionTokens: 0,
+    promptTokens: null,
+    completionTokens: null,
+    tokenUsageAvailable: false,
     inferenceDurationMs: 0,
     oracleDurationMs: 0,
+    oracleDurationAvailable: true,
     orchestrationOverheadMs: 0,
     totalDurationMs: 0,
     agentUsage: {
       CODER: {
-        promptTokens: 0,
-        completionTokens: 0,
+        promptTokens: null,
+        completionTokens: null,
+        tokenUsageAvailable: false,
         inferenceDurationMs: 0
       },
       REVIEWER: {
-        promptTokens: 0,
-        completionTokens: 0,
+        promptTokens: null,
+        completionTokens: null,
+        tokenUsageAvailable: false,
         inferenceDurationMs: 0
       }
     }
@@ -259,6 +267,10 @@ function convergedSession(
       'Correggere il comportamento target.',
     category: 'REPAIR',
     status: 'CONVERGED',
+    autonomousStatus: 'CONVERGED',
+    finalizationStatus: 'NOT_FINALIZED',
+    candidateVerified: true,
+    autonomousRunSucceeded: true,
     targetFiles: ['service.py'],
     testFiles: ['test_service.py'],
     currentIteration: 1,
@@ -268,9 +280,10 @@ function convergedSession(
         iteration: 1,
         patchDiff:
           'diff --git a/service.py b/service.py',
-        patchHash: 'patch-hash',
+        patchHash: 'a'.repeat(64),
         isApplicable: true,
         verification: verdict,
+        technicalAttempts: 1,
         telemetry: telemetry(),
         applyMode: 'GIT',
         fuzzyFallbackUsed: false

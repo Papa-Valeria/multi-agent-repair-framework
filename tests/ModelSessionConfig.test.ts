@@ -17,7 +17,8 @@ describe('Dynamic local model configuration', () => {
       modelIdentifier: 'deepseek-coder:6.7b',
       seed: 42,
       temperature: 0,
-      topP: 1
+      topP: 1,
+      inferenceTimeoutMs: DEFAULT_MODEL_SESSION_CONFIG.inferenceTimeoutMs
     });
 
     expect(parsed.success).toBe(true);
@@ -51,7 +52,8 @@ describe('Dynamic local model configuration', () => {
       model: 'deepseek-coder:6.7b',
       seed: 42,
       temperature: 0,
-      topP: 1
+      topP: 1,
+      inferenceTimeoutMs: DEFAULT_MODEL_SESSION_CONFIG.inferenceTimeoutMs
     };
     const client = new OpenAICompatibleClient(config, new TelemetryTracker());
 
@@ -66,10 +68,14 @@ describe('Dynamic local model configuration', () => {
     ));
     const client = new OpenAICompatibleClient({
       baseUrl: 'http://127.0.0.1:11434/v1',
-      model: 'missing-model:1b'
+      model: 'missing-model:1b',
+      seed: DEFAULT_MODEL_SESSION_CONFIG.seed,
+      temperature: DEFAULT_MODEL_SESSION_CONFIG.temperature,
+      topP: DEFAULT_MODEL_SESSION_CONFIG.topP,
+      inferenceTimeoutMs: DEFAULT_MODEL_SESSION_CONFIG.inferenceTimeoutMs
     }, new TelemetryTracker());
 
-    await expect(client.validateEndpoint()).rejects.toThrow(/non esposto dall’endpoint/);
+    await expect(client.validateEndpoint()).rejects.toThrow(/non esposto dall'endpoint/);
   });
 
   it('sends the selected model and sampling tuple in each inference request', async () => {
@@ -82,7 +88,8 @@ describe('Dynamic local model configuration', () => {
       model: 'codellama:7b',
       seed: 7,
       temperature: 0.2,
-      topP: 0.9
+      topP: 0.9,
+      inferenceTimeoutMs: DEFAULT_MODEL_SESSION_CONFIG.inferenceTimeoutMs
     }, new TelemetryTracker());
 
     await client.completeChat([{ role: 'user', content: 'repair' }]);

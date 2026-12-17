@@ -42,6 +42,8 @@ const createBuildSyntaxResult =
                 : 'Build non superata.',
 
         evidence: {
+            stdoutTruncated: false,
+            stderrTruncated: false,
             command:
                 'python',
 
@@ -80,6 +82,8 @@ const createBuildSyntaxResult =
 
 const createFailedTestReport =
     (): TestExecutionReport => ({
+        stdoutTruncated: false,
+        stderrTruncated: false,
         oracleStatus:
             'FAIL',
 

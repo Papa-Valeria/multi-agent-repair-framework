@@ -602,7 +602,8 @@ describe(
                         coder,
                         reviewer,
                         contextBuilder,
-                        telemetryTracker
+                        telemetryTracker,
+                        { maxIterations: 2, maxTechnicalAttempts: 1 }
                     );
 
                 const params:

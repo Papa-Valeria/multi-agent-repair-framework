@@ -15,7 +15,8 @@ import type { BuildSyntaxOracle } from '../src/verification/BuildSyntaxOracle.js
 import type { CoderAgent } from '../src/agents/CoderAgent.js';
 import type { ReviewerAgent } from '../src/agents/ReviewerAgent.js';
 import type { ContextBuilder } from '../src/orchestration/ContextBuilder.js';
-import type { TelemetryTracker } from '../src/telemetry/TelemetryTracker.js';
+import { TelemetryTracker } from '../src/telemetry/TelemetryTracker.js';
+import { PATCH_HASH_V1 } from '../src/types/experimentV5.js';
 
 type MockedDependencies = {
   readonly gitManager: GitManager;
@@ -95,7 +96,7 @@ const APPLICABILITY_PASS: OracleResult<'APPLICABILITY'> = {
   summary: 'Patch applicabile.',
   evidence: {
     applyMode: 'GIT',
-    patchHash: 'patch-hash'
+    patchHash: PATCH_HASH_V1(PATCH)
   }
 };
 
@@ -152,35 +153,11 @@ const FUNCTIONAL_PASS: OracleResult<'FUNCTIONAL_TEST'> = {
   }
 };
 
-const TELEMETRY_SNAPSHOT = {
-  promptTokens: null,
-  completionTokens: null,
-  tokenUsageAvailable: false,
-  inferenceDurationMs: 0,
-  oracleDurationMs: 0,
-  orchestrationOverheadMs: 0,
-  totalDurationMs: 0,
-  agentUsage: {
-    CODER: {
-      promptTokens: null,
-      completionTokens: null,
-      tokenUsageAvailable: false,
-      inferenceDurationMs: 0
-    },
-    REVIEWER: {
-      promptTokens: null,
-      completionTokens: null,
-      tokenUsageAvailable: false,
-      inferenceDurationMs: 0
-    }
-  }
-} as const;
-
 function createDependencies(): MockedDependencies {
   const gitManager = {
     getHead: jest.fn(async () => 'initial-head'),
     assertWorkingTreeClean: jest.fn(async () => undefined),
-    computePatchHash: jest.fn(() => 'patch-hash'),
+    computePatchHash: jest.fn((patch: string) => PATCH_HASH_V1(patch)),
     evaluateApplicability: jest.fn(async () => APPLICABILITY_PASS),
     normalizeRejectedPatch: jest.fn(async () => null),
     applyPatch: jest.fn(async () => 'GIT' as const),
@@ -228,17 +205,7 @@ function createDependencies(): MockedDependencies {
     buildRefinementPayload: jest.fn(() => 'refinement payload')
   } as unknown as ContextBuilder;
 
-  const telemetryTracker = {
-    startIteration: jest.fn(),
-    startCpuMeasurement: jest.fn(() => ({
-      user: 0,
-      system: 0
-    })),
-    recordOrchestrationCpu: jest.fn(),
-    recordOracleDuration: jest.fn(),
-    getSnapshot: jest.fn(() => TELEMETRY_SNAPSHOT),
-    getIterationAgentUsage: jest.fn(() => TELEMETRY_SNAPSHOT.agentUsage)
-  } as unknown as TelemetryTracker;
+  const telemetryTracker = new TelemetryTracker();
 
   return {
     gitManager,
@@ -309,6 +276,43 @@ function expectStructuredTerminalFailure(
 describe('BE-P1-22 - RefinementFSM failure boundaries', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it.each([
+    { mode: 'runBaseline', unconfirmed: true },
+    { mode: 'runLoop', unconfirmed: true },
+    { mode: 'runBaseline', unconfirmed: false }
+  ] as const)('guards $mode rollback only for unconfirmed build cleanup ($unconfirmed)', async ({ mode, unconfirmed }) => {
+    const dependencies = createDependencies();
+    const executionError = unconfirmed
+      ? 'UNCONFIRMED_PROCESS_CLEANUP: descendant exit not verified'
+      : 'Build timed out';
+    jest.spyOn(dependencies.buildSyntaxOracle, 'evaluate').mockResolvedValue({
+      ...BUILD_PASS,
+      status: 'EXECUTION_ERROR',
+      summary: executionError,
+      evidence: { ...BUILD_PASS.evidence, exitCode: null, timedOut: true, executionError }
+    });
+
+    const state = await createFsm(dependencies)[mode](PARAMS);
+
+    expect(dependencies.buildSyntaxOracle.evaluate).toHaveBeenCalled();
+    expect(dependencies.semgrep.evaluate).not.toHaveBeenCalled();
+    expect(dependencies.testHarness.evaluate).not.toHaveBeenCalled();
+    expect(state.status).toBe('INFRASTRUCTURE_ERROR');
+    expect(state.finalizationStatus).toBe('NOT_FINALIZED');
+    if (unconfirmed) {
+      expect(dependencies.gitManager.rollback).not.toHaveBeenCalled();
+      expect(state.rollbackResult).toBeUndefined();
+      expect(state.failure).toMatchObject({
+        category: 'INFRASTRUCTURE_FAILURE',
+        message: expect.stringContaining('rollback not attempted'),
+        recoverable: false
+      });
+    } else {
+      expect(dependencies.gitManager.rollback).toHaveBeenCalledWith('initial-head');
+      expect(state.rollbackResult?.status).toBe('SUCCESS');
+    }
   });
 
   it('runBaseline converte l’eccezione di computePatchHash in uno stato terminale strutturato', async () => {

@@ -10,8 +10,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+    DEFAULT_PROMPT_PROFILE
+} from '../src/inference/PromptProfile.js';
+
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
 
 import {
     TelemetryStorage
@@ -59,6 +61,7 @@ const modelConfig:
 const createTelemetry = (
     oracleDurationMs: number
 ): ComputationalTelemetry => ({
+    oracleDurationAvailable: true,
     promptTokens:
         100,
 
@@ -113,6 +116,8 @@ const createTelemetry = (
 const createTestReport = (
     executionDurationMs: number
 ): TestExecutionReport => ({
+    stdoutTruncated: false,
+    stderrTruncated: false,
     oracleStatus:
         'PASS',
 
@@ -442,11 +447,12 @@ const createMetadata = (
 const createExperimentProfile = (
     taskId: string
 ): ExperimentProfile => ({
+    semgrepProfileId: DEFAULT_SEMGREP_PROFILE.id,
     oracleProfileId:
         DEFAULT_ORACLE_PROFILE.id,
 
     promptProfileId:
-        ContextBuilder.PROMPT_PROFILE_ID,
+        DEFAULT_PROMPT_PROFILE.id,
 
     buildOracleConfig: {
         command:
@@ -782,16 +788,11 @@ describe(
                         .oracleDurationMs
                 ).toBeNull();
 
-                /*
-                 * Il valore legacy può continuare a
-                 * esistere nei metadata materializzati,
-                 * ma non viene esposto come metrica
-                 * comparabile.
-                 */
+                // La materializzazione V1 frozen mantiene indisponibile anche il metadata.
                 expect(
                     legacy?.metadata
                         .oracleDurationMs
-                ).not.toBeNull();
+                ).toBeNull();
             }
         );
 

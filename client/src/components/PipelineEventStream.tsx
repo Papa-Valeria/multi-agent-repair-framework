@@ -1,22 +1,26 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 
 interface PipelineEventStreamProps {
   readonly logs: readonly string[];
   readonly isRunning: boolean;
+  readonly baselineRunning?: boolean;
+  readonly baselineTerminal?: boolean;
 }
 
-export const PipelineEventStream: React.FC<PipelineEventStreamProps> = ({ logs, isRunning }) => {
-  if (logs.length === 0 && !isRunning) {
+export const PipelineEventStream: React.FC<PipelineEventStreamProps> = ({ logs, isRunning, baselineRunning = false, baselineTerminal = false }) => {
+  if (logs.length === 0 && !isRunning && !baselineTerminal) {
     return null;
   }
 
   return (
     <details
-      open={isRunning}
+      className={baselineRunning ? 'baseline-log-card' : baselineTerminal ? 'terminal-log-card' : undefined}
+      open={isRunning || baselineTerminal}
       style={{
-        background: '#212121',
-        border: '1px solid #333',
-        borderRadius: 4,
+        background: 'var(--surface, #fff)',
+        border: '1px solid var(--border, #e2e8f0)',
+        borderRadius: 10,
         overflow: 'hidden'
       }}
     >
@@ -24,27 +28,30 @@ export const PipelineEventStream: React.FC<PipelineEventStreamProps> = ({ logs, 
         style={{
           padding: '10px 14px',
           fontSize: '0.78rem',
-          color: '#aaa',
+          color: 'var(--muted, #64748b)',
           cursor: 'pointer',
           fontWeight: 700,
           borderBottom: isRunning
-            ? '1px solid #333'
+            ? '1px solid var(--border, #e2e8f0)'
             : undefined
         }}
       >
-        Pipeline Event Stream
-        {isRunning ? ' - LIVE' : ''}
-        {logs.length > 0
-          ? ` (${logs.length})`
-          : ''}
+        {baselineRunning || baselineTerminal ? <><svg className="baseline-log-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="2" fill="currentColor" />
+          <path d="m7 7 3 3-3 3m5 2h5" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span><strong>Execution log <em>({baselineTerminal ? 'last events' : 'live'})</em></strong><small>{baselineTerminal ? 'Recorded events from this execution.' : 'Recent events from the running execution.'}</small></span>
+          {!baselineTerminal && <span className="baseline-log-status"><i />Live<ChevronDown size={13} aria-hidden="true" /></span>}</>
+          : <>Pipeline Event Stream{isRunning ? ' - LIVE' : ''}{logs.length > 0 ? ` (${logs.length})` : ''}</>}
       </summary>
 
       <div
+        className={baselineRunning ? 'baseline-log-rows' : baselineTerminal ? 'terminal-log-rows' : undefined}
         style={{
           maxHeight: 180,
           overflowY: 'auto',
           padding: '8px 12px',
-          background: '#1e1e1e',
+          background: '#f8fafc',
           fontSize: '0.72rem',
           fontFamily: 'monospace'
         }}
@@ -61,12 +68,12 @@ export const PipelineEventStream: React.FC<PipelineEventStreamProps> = ({ logs, 
             const isExecution = log.startsWith('[Execution]');
             const logColor =
               isInfrastructure || isExecution
-                ? '#f48771'
+                ? '#b91c1c'
                 : isOracle
-                  ? '#4ec9b0'
+                  ? '#166534'
                   : isFsm
-                    ? '#9cdcfe'
-                    : '#bbb';
+                    ? '#1d4ed8'
+                    : '#475569';
 
             return (
               <div
@@ -87,4 +94,3 @@ export const PipelineEventStream: React.FC<PipelineEventStreamProps> = ({ logs, 
     </details>
   );
 };
-

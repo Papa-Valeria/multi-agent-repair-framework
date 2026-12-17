@@ -149,21 +149,23 @@ describe(
 
                 expect(
                     snapshot.promptTokens
-                ).toBe(0);
+                ).toBeNull();
 
                 expect(
                     snapshot.completionTokens
-                ).toBe(0);
+                ).toBeNull();
 
                 expect(
                     snapshot.agentUsage
                         .CODER.promptTokens
-                ).toBe(0);
+                ).toBeNull();
 
                 expect(
                     snapshot.agentUsage
                         .CODER.completionTokens
-                ).toBe(0);
+                ).toBeNull();
+                expect(snapshot.tokenUsageAvailable).toBe(false);
+                expect(snapshot.agentUsage.CODER.tokenUsageAvailable).toBe(false);
             }
         );
 

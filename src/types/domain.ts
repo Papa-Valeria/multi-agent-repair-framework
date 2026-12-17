@@ -1,4 +1,5 @@
 import type { ExperimentCategory } from "./analytics.js";
+import type { BuildEvidenceV1 } from '../verification/BuildEvidence.js';
 
 export interface SastFinding {
   readonly ruleId: string;
@@ -25,6 +26,7 @@ export interface ApplicabilityOracleEvidence {
 }
 
 export interface BuildSyntaxOracleEvidence {
+  readonly buildEvidence?: BuildEvidenceV1;
   readonly command: string;
   readonly args: readonly string[];
   readonly cwd: string;
@@ -330,7 +332,7 @@ export interface WorkbenchSessionState {
 }
 
 export type WorkbenchStreamEvent =
-  | { readonly type: 'PHASE_TRANSITION'; readonly payload: { readonly iteration: number; readonly state: 'INSPECTION' | 'EVALUATION' | 'REFINEMENT' } }
+  | { readonly type: 'PHASE_TRANSITION'; readonly payload: { readonly iteration: number; readonly state: 'INSPECTION' | 'EVALUATION' | 'REFINEMENT'; readonly runId?: string } }
   | { readonly type: 'ORACLE_PROGRESS'; readonly payload: { readonly tool: 'BUILD_SYNTAX' | 'SEMGREP' | 'TEST_HARNESS'; readonly completed: boolean; readonly findingsCount: number } }
   | { readonly type: 'TELEMETRY_UPDATE'; readonly payload: { readonly promptTokens: number | null; readonly completionTokens: number | null; readonly tokenUsageAvailable: boolean; readonly durationMs: number } }
   | { readonly type: 'ITERATION_COMPLETE'; readonly payload: WorkbenchSessionState };

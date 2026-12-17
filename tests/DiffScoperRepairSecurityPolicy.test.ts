@@ -1,4 +1,6 @@
 import {
+    afterAll,
+    beforeAll,
     describe,
     expect,
     it
@@ -12,6 +14,17 @@ import {
 import type {
     SastFinding
 } from '../src/types/domain.js';
+import * as path from 'node:path';
+import { createSourceFixture } from './helpers/SourceFixture.js';
+
+let fixture: Awaited<ReturnType<typeof createSourceFixture>>;
+beforeAll(async () => {
+    fixture = await createSourceFixture('diff-scoper-repair-', {
+        'src/target.py': 'old_value = False\n',
+        'src/other.py': 'other_value = False\n'
+    });
+});
+afterAll(async () => { await fixture?.cleanup(); });
 
 const targetFile =
     'src/target.py';
@@ -155,7 +168,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -192,7 +206,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -228,7 +243,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -261,7 +277,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -294,7 +311,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -354,7 +372,8 @@ describe(
                         ],
                         ranges,
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -390,7 +409,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -423,7 +443,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'CREATE'
+                        'CREATE',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -456,7 +477,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'CREATE'
+                        'CREATE',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -470,14 +492,10 @@ describe(
         it(
             'applica la policy security soltanto al target dichiarato anche con path Semgrep assolutizzato',
             () => {
-                /*
-                 * DiffScoper supporta finding il cui path
-                 * contiene il target come suffisso.
-                 */
                 const finding =
                     createFinding({
                         path:
-                            `repository/${targetFile}`,
+                            path.join(fixture.repositoryRoot, targetFile),
 
                         severity:
                             'ERROR',
@@ -496,7 +514,8 @@ describe(
                         ],
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(
@@ -504,6 +523,11 @@ describe(
                 ).toEqual([
                     finding
                 ]);
+
+                expect(DiffScoper.filterFindings(
+                    [{ ...finding, path: `repository/${targetFile}` }],
+                    modifiedRanges(), targetFiles, 'REPAIR', fixture.repositoryRoot
+                )).toEqual([]);
             }
         );
 
@@ -625,7 +649,8 @@ describe(
                         findings,
                         modifiedRanges(),
                         targetFiles,
-                        'REPAIR'
+                        'REPAIR',
+                        fixture.repositoryRoot
                     );
 
                 expect(

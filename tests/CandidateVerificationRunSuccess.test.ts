@@ -9,9 +9,10 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+import { DEFAULT_PROMPT_PROFILE } from '../src/inference/PromptProfile.js';
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
+import { createFixtureIdentity } from '../src/experiments/FixtureIdentity.js';
+import { PATCH_HASH_V1 } from '../src/types/experimentV5.js';
 
 import {
     ArtifactPersistenceInvariantError
@@ -23,7 +24,7 @@ import {
 
 import type {
     ExperimentModelConfig,
-    ExperimentProfile
+    ExperimentProfileV3 as ExperimentProfile
 } from '../src/types/analytics.js';
 
 import type {
@@ -36,6 +37,13 @@ import type {
 import {
     DEFAULT_ORACLE_PROFILE
 } from '../src/verification/OracleDecision.js';
+
+const ISSUE_SPEC = 'Verificare la separazione tra candidata verificata e successo complessivo del run.';
+const TARGET_SOURCES = { 'src/target.py': 'return False\n' };
+const TEST_SOURCES = { 'tests/test_target.py': 'def test_target():\n    assert True\n' };
+const PATCH_DIFF = [
+    '--- a/src/target.py', '+++ b/src/target.py', '@@ -1 +1 @@', '-return False', '+return True'
+].join('\n');
 
 const createModelConfig = ():
     ExperimentModelConfig => ({
@@ -115,7 +123,9 @@ const createExperimentProfile = (
         DEFAULT_ORACLE_PROFILE.id,
 
     promptProfileId:
-        ContextBuilder.PROMPT_PROFILE_ID,
+        DEFAULT_PROMPT_PROFILE.id,
+    semgrepProfileId:
+        DEFAULT_SEMGREP_PROFILE.id,
 
     buildOracleConfig: {
         command:
@@ -171,7 +181,11 @@ const createExperimentProfile = (
 
     fixture: {
         id:
-            'a'.repeat(64),
+            createFixtureIdentity({
+                category: 'REPAIR', issueSpec: ISSUE_SPEC, targetSources: TARGET_SOURCES, testSources: TEST_SOURCES
+            }),
+
+        issueSpec: ISSUE_SPEC,
 
         taskId,
 
@@ -194,6 +208,8 @@ const createPassingTestReport = (
         'functionalTestOracleConfig'
         ]
 ): TestExecutionReport => ({
+    stdoutTruncated: false,
+    stderrTruncated: false,
     oracleStatus:
         'PASS',
 
@@ -304,7 +320,7 @@ const createPassingOracleResults = (
                     'GIT',
 
                 patchHash:
-                    'verified-patch-hash'
+                    PATCH_HASH_V1(PATCH_DIFF)
             }
         },
 
@@ -325,6 +341,8 @@ const createPassingOracleResults = (
                 'Build/Syntax completato con successo.',
 
             evidence: {
+                stdoutTruncated: false,
+                stderrTruncated: false,
                 command:
                     'python',
 
@@ -422,19 +440,13 @@ const createVerifiedSession = (
             functionalConfig
         );
 
-    const patchDiff = [
-        '--- a/src/target.py',
-        '+++ b/src/target.py',
-        '@@ -1 +1 @@',
-        '-return False',
-        '+return True'
-    ].join('\n');
+    const patchDiff = PATCH_DIFF;
 
     return {
         taskId,
 
         issueSpec:
-            'Verificare la separazione tra candidata verificata e successo complessivo del run.',
+            ISSUE_SPEC,
 
         category:
             'REPAIR',
@@ -482,7 +494,7 @@ const createVerifiedSession = (
                 patchDiff,
 
                 patchHash:
-                    `patch-${taskId}`,
+                    PATCH_HASH_V1(patchDiff),
 
                 isApplicable:
                     true,
@@ -520,6 +532,7 @@ const createVerifiedSession = (
 
                     oracleDurationMs:
                         16,
+                    oracleDurationAvailable: true,
 
                     orchestrationOverheadMs:
                         5,
@@ -625,6 +638,7 @@ const createVerifiedSession = (
 
             oracleDurationMs:
                 16,
+            oracleDurationAvailable: true,
 
             orchestrationOverheadMs:
                 5,
@@ -784,16 +798,14 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
                         'REPAIR',
                         profile,
-                        {
-                            'src/target.py':
-                                'return False\n'
-                        }
+                        TARGET_SOURCES,
+                        TEST_SOURCES
                     );
 
                 const loaded =
@@ -805,7 +817,7 @@ describe(
                     .not
                     .toBeNull();
 
-                if (!loaded) {
+                if (!loaded || loaded.schemaVersion !== 4) {
                     throw new Error(
                         'Il run convergente deve essere disponibile.'
                     );
@@ -874,16 +886,14 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
                         'REPAIR',
                         profile,
-                        {
-                            'src/target.py':
-                                'return False\n'
-                        }
+                        TARGET_SOURCES,
+                        TEST_SOURCES
                     );
 
                 const loaded =
@@ -895,7 +905,7 @@ describe(
                     .not
                     .toBeNull();
 
-                if (!loaded) {
+                if (!loaded || loaded.schemaVersion !== 4) {
                     throw new Error(
                         'Il run con rollback failure deve essere disponibile.'
                     );
@@ -986,7 +996,7 @@ describe(
                         false
                     );
 
-                await storage.saveRun(
+                await storage.saveLegacyRun(
                     successfulSession,
                     'MULTI_AGENT',
                     modelConfig,
@@ -995,13 +1005,11 @@ describe(
                         successfulSession.taskId,
                         modelConfig
                     ),
-                    {
-                        'src/target.py':
-                            'return False\n'
-                    }
+                    TARGET_SOURCES,
+                    TEST_SOURCES
                 );
 
-                await storage.saveRun(
+                await storage.saveLegacyRun(
                     failedSession,
                     'MULTI_AGENT',
                     modelConfig,
@@ -1010,10 +1018,8 @@ describe(
                         failedSession.taskId,
                         modelConfig
                     ),
-                    {
-                        'src/target.py':
-                            'return False\n'
-                    }
+                    TARGET_SOURCES,
+                    TEST_SOURCES
                 );
 
                 const history =
@@ -1102,11 +1108,11 @@ describe(
                 ).toBe(50);
 
                 /*
-                 * averageTokenToFix deve essere calcolato
+                 * successfulTokens deve essere calcolato
                  * solo sui run autonomi riusciti.
                  */
                 expect(
-                    aggregated.averageTokenToFix
+                    aggregated.analytics?.metrics.successfulTokens.value
                 ).toBe(120);
             }
         );
@@ -1149,7 +1155,7 @@ describe(
                     );
 
                 await expect(
-                    storage.saveRun(
+                    storage.saveLegacyRun(
                         invalidSession,
                         'MULTI_AGENT',
                         modelConfig,
@@ -1158,10 +1164,8 @@ describe(
                             invalidSession.taskId,
                             modelConfig
                         ),
-                        {
-                            'src/target.py':
-                                'return False\n'
-                        }
+                        TARGET_SOURCES,
+                        TEST_SOURCES
                     )
                 ).rejects.toBeInstanceOf(
                     ArtifactPersistenceInvariantError

@@ -421,7 +421,8 @@ describe(
                         baselineCapture.coder,
                         baselineDependencies.reviewer,
                         baselineContextBuilder,
-                        new TelemetryTracker()
+                        new TelemetryTracker(),
+                        { maxIterations: 2, maxTechnicalAttempts: 1 }
                     );
 
                 const baselineResult =
@@ -478,7 +479,8 @@ describe(
                         multiAgentCapture.coder,
                         multiAgentDependencies.reviewer,
                         multiAgentContextBuilder,
-                        new TelemetryTracker()
+                        new TelemetryTracker(),
+                        { maxIterations: 2, maxTechnicalAttempts: 1 }
                     );
 
                 await multiAgentFsm.runLoop(
@@ -563,43 +565,39 @@ describe(
                     '    assert result == 5'
                 );
 
-                /*
-                 * Il sorgente completo del test non deve
-                 * apparire in nessuno dei due initial payload.
-                 */
                 expect(
                     baselineInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'SECRET_PARITY_MARKER'
                 );
 
                 expect(
                     baselineInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'def hidden_helper():'
                 );
 
                 expect(
                     baselineInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'result = add(2, 3)'
                 );
 
                 expect(
                     multiAgentInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'SECRET_PARITY_MARKER'
                 );
 
                 expect(
                     multiAgentInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'def hidden_helper():'
                 );
 
                 expect(
                     multiAgentInitialPayload
-                ).not.toContain(
+                ).toContain(
                     'result = add(2, 3)'
                 );
 

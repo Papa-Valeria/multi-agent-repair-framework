@@ -197,7 +197,7 @@ const createMetrics = (
     fuzzyFallbackUsed:
         false,
 
-    patchGrounding: {
+    processPatchGrounding: {
         hunks:
             0,
 
@@ -211,20 +211,25 @@ const createMetrics = (
             0
     },
 
-    ungroundedOldSideLineRatePct:
+    processUngroundedOldSideLineRatePct:
         null,
 
-    ungroundedHunkRatePct:
+    processUngroundedHunkRatePct:
         null,
 
     patchFlappingDetected:
         false,
 
-    addedLines:
+    processAddedLines:
         0,
 
-    deletedLines:
+    processDeletedLines:
         0,
+    finalPatchGrounding: { hunks: 0, ungroundedHunks: 0, oldSideLines: 0, ungroundedLines: 0 },
+    finalUngroundedOldSideLineRatePct: null,
+    finalUngroundedHunkRatePct: null,
+    finalAddedLines: 0,
+    finalDeletedLines: 0,
 
     promptTokens:
         0,
@@ -280,6 +285,8 @@ const createSummary = (
         );
 
     return {
+        fixtureId: null,
+        comparability: { inferenceTimeoutObserved: true, agentUsageObserved: true },
         metadata,
 
         metrics:
@@ -379,6 +386,7 @@ const createSyntheticRun = (
             [],
 
         cumulativeTelemetry: {
+            oracleDurationAvailable: true,
             promptTokens:
                 0,
 
@@ -464,7 +472,7 @@ describe(
                             createSummary(
                                 {},
                                 {
-                                    patchGrounding: {
+                                    processPatchGrounding: {
                                         hunks:
                                             1,
 
@@ -478,10 +486,10 @@ describe(
                                             10
                                     },
 
-                                    ungroundedOldSideLineRatePct:
+                                    processUngroundedOldSideLineRatePct:
                                         100,
 
-                                    ungroundedHunkRatePct:
+                                    processUngroundedHunkRatePct:
                                         100
                                 }
                             ),
@@ -492,7 +500,7 @@ describe(
                                         '00000000-0000-0000-0000-000000000002'
                                 },
                                 {
-                                    patchGrounding: {
+                                    processPatchGrounding: {
                                         hunks:
                                             9,
 
@@ -506,10 +514,10 @@ describe(
                                             0
                                     },
 
-                                    ungroundedOldSideLineRatePct:
+                                    processUngroundedOldSideLineRatePct:
                                         0,
 
-                                    ungroundedHunkRatePct:
+                                    processUngroundedHunkRatePct:
                                         0
                                 }
                             )
@@ -530,14 +538,14 @@ describe(
                          */
                         expect(
                             metrics
-                                .ungroundedOldSideLineRatePct
+                                .processUngroundedOldSideLineRatePct
                         ).toBe(
                             10
                         );
 
                         expect(
                             metrics
-                                .ungroundedOldSideLineRatePct
+                                .processUngroundedOldSideLineRatePct
                         ).not.toBe(
                             50
                         );
@@ -562,7 +570,7 @@ describe(
 
                         expect(
                             metrics
-                                .ungroundedOldSideLineRatePct
+                                .processUngroundedOldSideLineRatePct
                         ).toBeNull();
                     }
                 );
@@ -582,7 +590,7 @@ describe(
                             createSummary(
                                 {},
                                 {
-                                    patchGrounding: {
+                                    processPatchGrounding: {
                                         hunks:
                                             4,
 
@@ -596,10 +604,10 @@ describe(
                                             10
                                     },
 
-                                    ungroundedOldSideLineRatePct:
+                                    processUngroundedOldSideLineRatePct:
                                         50,
 
-                                    ungroundedHunkRatePct:
+                                    processUngroundedHunkRatePct:
                                         25
                                 }
                             )
@@ -612,14 +620,14 @@ describe(
 
                         expect(
                             metrics
-                                .ungroundedOldSideLineRatePct
+                                .processUngroundedOldSideLineRatePct
                         ).toBe(
                             50
                         );
 
                         expect(
                             metrics
-                                .ungroundedHunkRatePct
+                                .processUngroundedHunkRatePct
                         ).toBe(
                             25
                         );

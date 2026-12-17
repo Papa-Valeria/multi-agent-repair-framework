@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import childProcess, { type ChildProcess } from 'node:child_process';
 
 export interface ProcessResult {
   readonly exitCode: number | null;
@@ -48,11 +48,11 @@ export class ProcessRunner {
         return;
       }
       const env = ProcessRunner.buildAllowedEnvironment(envAllowList);
-      let child: ReturnType<typeof spawn>;
+      let child: ChildProcess;
 
       try {
 
-        child = spawn(command, [...args], {
+        child = childProcess.spawn(command, [...args], {
           cwd,
           shell: false,
           detached: process.platform !== 'win32',
@@ -85,6 +85,8 @@ export class ProcessRunner {
       let settled = false;
       let timeoutTimer: NodeJS.Timeout | undefined;
       let killGraceTimer: NodeJS.Timeout | undefined;
+      let windowsCleanupDetail: string | undefined;
+      let rootCloseCode: number | null | undefined;
 
       const finish = (result: Omit<ProcessResult, 'durationMs'>): void => {
         if (settled) {
@@ -103,8 +105,38 @@ export class ProcessRunner {
         });
       };
 
+      const finishWindowsTimeout = (exitCode: number | null, detail: string): void => {
+        finish({
+          exitCode,
+          stdout,
+          stderr,
+          stdoutTruncated,
+          stderrTruncated,
+          timedOut: true,
+          executionError: `UNCONFIRMED_PROCESS_CLEANUP: ${detail}`
+        });
+      };
+
+      const finishWindowsTimeoutIfReady = (): void => {
+        if (rootCloseCode !== undefined && windowsCleanupDetail !== undefined) {
+          finishWindowsTimeout(rootCloseCode, windowsCleanupDetail);
+        }
+      };
+
       timeoutTimer = setTimeout(() => {
         timedOut = true;
+        if (process.platform === 'win32') {
+          killGraceTimer = setTimeout(() => {
+            const pending = rootCloseCode === undefined ? 'chiusura del processo' : 'taskkill';
+            const detail = `Periodo di grazia scaduto in attesa di ${pending}.`;
+            finishWindowsTimeout(null, windowsCleanupDetail ? `${detail} ${windowsCleanupDetail}` : detail);
+          }, ProcessRunner.KILL_GRACE_PERIOD_MS);
+          ProcessRunner.killWindowsProcessTree(child, (detail) => {
+            windowsCleanupDetail = detail;
+            finishWindowsTimeoutIfReady();
+          });
+          return;
+        }
         try {
           ProcessRunner.killProcessTree(child);
         } catch (error: unknown) {
@@ -152,6 +184,9 @@ export class ProcessRunner {
         const appended = ProcessRunner.appendOutput(stderr, errorOutput);
         stderr = appended.output;
         stderrTruncated = stderrTruncated || appended.truncated;
+        if (timedOut && process.platform === 'win32') {
+          return;
+        }
         finish({
           exitCode: null,
           stdout,
@@ -164,6 +199,11 @@ export class ProcessRunner {
       });
 
       child.once('close', (code) => {
+        if (timedOut && process.platform === 'win32') {
+          rootCloseCode = code;
+          finishWindowsTimeoutIfReady();
+          return;
+        }
         finish({
           exitCode: code,
           stdout,
@@ -350,30 +390,56 @@ export class ProcessRunner {
     };
   }
 
+  private static killWindowsProcessTree(child: ChildProcess, onComplete: (detail: string) => void): void {
+    const fallback = (detail: string): void => {
+      try {
+        if (!child.kill('SIGKILL')) {
+          onComplete(`${detail} Invio del segnale al solo processo principale non riuscito.`);
+          return;
+        }
+      } catch (error: unknown) {
+        onComplete(`${detail} Errore terminando il solo processo principale: ${ProcessRunner.errorMessage(error)}`);
+        return;
+      }
+      onComplete(`${detail} Tentata solo la terminazione del processo principale.`);
+    };
+
+    if (child.pid === undefined) {
+      fallback('PID del processo principale non disponibile.');
+      return;
+    }
+
+    let killer: ChildProcess;
+    try {
+      killer = childProcess.spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+        shell: false,
+        windowsHide: true,
+        stdio: 'ignore'
+      });
+    } catch (error: unknown) {
+      fallback(`Avvio di taskkill non riuscito: ${ProcessRunner.errorMessage(error)}.`);
+      return;
+    }
+
+    let killerError: string | undefined;
+    killer.once('error', (error) => {
+      killerError = ProcessRunner.errorMessage(error);
+    });
+    killer.once('close', (code, signal) => {
+      if (killerError !== undefined) {
+        fallback(`Errore di taskkill: ${killerError}.`);
+      } else if (code !== 0) {
+        fallback(`taskkill non riuscito (${signal ?? `exit code ${code}`}).`);
+      } else {
+        onComplete('taskkill completato, ma la terminazione dei processi discendenti non è verificabile.');
+      }
+    });
+  }
+
   private static killProcessTree(child: ChildProcess): void {
     const childPid = child.pid;
     if (childPid === undefined) {
       child.kill('SIGKILL');
-      return;
-    }
-
-    if (process.platform === 'win32') {
-      let killer: ChildProcess;
-      try {
-        killer = spawn('taskkill', ['/pid', String(childPid), '/T', '/F'], {
-          shell: false,
-          windowsHide: true,
-          stdio: 'ignore'
-        });
-      } catch {
-        child.kill('SIGKILL');
-        return;
-      }
-
-      killer.once('error', () => child.kill('SIGKILL'));
-      killer.once('close', (code) => {
-        if (code !== 0) child.kill('SIGKILL');
-      });
       return;
     }
 

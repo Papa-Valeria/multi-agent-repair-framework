@@ -1,11 +1,29 @@
 import cors from "@fastify/cors";
-import Fastify from "fastify";
+import Fastify, { type FastifyReply } from "fastify";
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { pathToFileURL } from "node:url";
 import { CoderAgent } from "../agents/CoderAgent.js";
 import { ReviewerAgent } from "../agents/ReviewerAgent.js";
 import { createFixtureIdentity } from "../experiments/FixtureIdentity.js";
-import { GitManager, type PatchScope } from "../git/GitManager.js";
+import {
+  executeAuthoritativePair,
+  type PairedExecutionInput,
+  type PairedTreatmentEvidence,
+} from "../experiments/PairedExecutionOrchestrator.js";
+import {
+  assertReplicationIdentity,
+  createSingleTreatmentExecutionPlan
+} from "../experiments/ReplicationExecutionPlan.js";
+import { CanonicalPatchApplicabilityError, GitManager, type PatchScope } from "../git/GitManager.js";
+import {
+  acquireRepositoryGate,
+  hasUnconfirmedCleanup,
+  matchesRepositoryPath,
+  RepositoryGateError,
+  rollbackNotAttempted,
+} from "../git/RepositoryQuarantine.js";
 import {
   buildOracleConfigSchema,
   functionalTestOracleConfigSchema,
@@ -22,6 +40,11 @@ import {
 import { OpenAICompatibleClient } from "../inference/OpenAICompatibleClient.js";
 import { DEFAULT_PROMPT_PROFILE } from '../inference/PromptProfile.js';
 import {
+  createJavaOracleConfigs, experimentalRuntimeProfileSchema, resolveRuntimeProfile,
+  type ExperimentalRuntimeProfile
+} from '../inference/RuntimeProfile.js';
+import { validateJavaSandbox } from '../verification/JavaJUnitRunner.js';
+import {
   ContextBuilder,
   type InitialContextParams,
 } from "../orchestration/ContextBuilder.js";
@@ -31,9 +54,12 @@ import {
   resolveTerminalState,
 } from "../orchestration/TerminalStatePolicy.js";
 import { resolveRepositoryPath } from "../security/RepositoryPathPolicy.js";
-import { TelemetryStorage } from "../telemetry/TelemetryStorage.js";
+import { TelemetryStorage, type ArtifactReadError } from "../telemetry/TelemetryStorage.js";
 import { TelemetryTracker } from "../telemetry/TelemetryTracker.js";
+import { PATCH_HASH_V1, type HumanFinalizationV5 } from "../types/experimentV5.js";
+import { isAnalyticsRuntime } from "../types/analytics.js";
 import type {
+  AnalyticsRuntime,
   ExperimentCategory,
   ExperimentLimits,
   ExperimentMode,
@@ -56,26 +82,24 @@ import {
 } from "../verification/OracleDecision.js";
 import { SemgrepEngine } from "../verification/SemgrepEngine.js";
 import {
-  DEFAULT_SEMGREP_PROFILE,
-} from "../verification/SemgrepProfile.js";
-import { TestHarness } from "../verification/TestHarness.js";
-import {
   assertApplicabilityResultInvariants,
   assertBuildSyntaxResultInvariants,
   assertFunctionalTestResultInvariants,
   assertSemgrepResultInvariants
 } from "../verification/VerificationInvariants.js";
 
-const fastify = Fastify({ logger: true });
+export const fastify = Fastify({ logger: true });
 
 await fastify.register(cors, {
   origin: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  exposedHeaders: ["X-Artifact-Error-Count"],
 });
 
 const sessions = new Map<string, WorkbenchSessionState>();
 const sessionRepoPaths = new Map<string, string>();
 const sessionBuildOracleConfigs = new Map<string, BuildOracleConfig>();
+const sessionRuntimeProfiles = new Map<string, ExperimentalRuntimeProfile>();
 const sessionFunctionalTestOracleConfigs = new Map<
   string,
   FunctionalTestOracleConfig
@@ -83,8 +107,94 @@ const sessionFunctionalTestOracleConfigs = new Map<
 const sseListeners = new Map<string, (event: WorkbenchStreamEvent) => void>();
 const finalizationInProgress = new Set<string>();
 const telemetryStorage = new TelemetryStorage();
-const semgrepProfile = DEFAULT_SEMGREP_PROFILE;
+const FIXTURE_SNAPSHOT_VERSION = '1';
 let experimentExecutionActive = false;
+let pairedExecutionActive = false;
+const PAIRED_EXECUTION_APPROVED_REPOSITORIES_ENV = "PAIRED_EXECUTION_APPROVED_REPOSITORIES";
+
+class PairedSourceAuthorizationError extends Error {
+  constructor(message: string, readonly statusCode: 400 | 403 | 503) {
+    super(message);
+  }
+}
+
+async function authorizePairedSourceRepository(requestedPath: string): Promise<string> {
+  const configuredPaths = process.env[PAIRED_EXECUTION_APPROVED_REPOSITORIES_ENV];
+  if (configuredPaths === undefined || configuredPaths.trim().length === 0) {
+    throw new PairedSourceAuthorizationError(
+      "Paired execution is disabled: no approved source repositories are configured.",
+      503,
+    );
+  }
+
+  const entries = configuredPaths.split(path.delimiter).map((entry) => entry.trim());
+  if (entries.some((entry) => entry.length === 0)) {
+    throw new PairedSourceAuthorizationError(
+      "Paired execution repository allowlist configuration is invalid.",
+      503,
+    );
+  }
+
+  let canonicalSource: string;
+  try {
+    canonicalSource = await fs.realpath(path.resolve(requestedPath));
+  } catch {
+    throw new PairedSourceAuthorizationError(
+      "The requested paired source repository is not approved.",
+      403,
+    );
+  }
+
+  let approvedRepositories: readonly string[];
+  try {
+    approvedRepositories = await Promise.all(
+      entries.map((entry) => fs.realpath(path.resolve(entry))),
+    );
+  } catch {
+    throw new PairedSourceAuthorizationError(
+      "Paired execution repository allowlist configuration is invalid.",
+      503,
+    );
+  }
+
+  const samePath = (left: string, right: string): boolean =>
+    process.platform === "win32"
+      ? left.toLowerCase() === right.toLowerCase()
+      : left === right;
+  if (!approvedRepositories.some((repository) => samePath(repository, canonicalSource))) {
+    throw new PairedSourceAuthorizationError(
+      "The requested paired source repository is not approved.",
+      403,
+    );
+  }
+  return canonicalSource;
+}
+
+const summarizePairedTreatment = (evidence: PairedTreatmentEvidence | undefined) =>
+  evidence === undefined
+    ? null
+    : {
+      runId: evidence.runId,
+      outcome: {
+        status: evidence.artifact.session.status,
+        autonomousStatus: evidence.artifact.session.autonomousStatus,
+        finalizationStatus: evidence.artifact.session.finalizationStatus,
+        candidateVerified: evidence.artifact.session.candidateVerified,
+        failure: evidence.artifact.session.failure,
+      },
+    };
+
+function artifactDiagnostics(reply: FastifyReply) {
+  const errors: ArtifactReadError[] = [];
+  return {
+    errors,
+    onError: (error: ArtifactReadError): void => {
+      errors.push(error);
+      fastify.log.error({ artifactError: error }, 'Stored artifact excluded from analytics; inspect history?diagnostics=true');
+      reply.header('X-Artifact-Error-Count', String(errors.length));
+    }
+  };
+}
 
 const readFixtureSources = async (
   repositoryRoot: string,
@@ -133,6 +243,32 @@ class FinalizationGateError extends Error {
   }
 }
 
+type RepositoryGate = Awaited<ReturnType<typeof acquireRepositoryGate>>;
+
+async function validateSessionRepositoryPath(reply: FastifyReply, requested: string, expected: string): Promise<boolean> {
+  try {
+    if (await matchesRepositoryPath(requested, expected)) return true;
+  } catch (error: unknown) {
+    reply.status(409).send({
+      error: `Impossibile verificare il repository: ${error instanceof Error ? error.message : String(error)}`,
+    });
+    return false;
+  }
+  reply.status(409).send({
+    error: "Il repository indicato non corrisponde a quello verificato durante il run.",
+  });
+  return false;
+}
+
+async function finishRepositoryGate(gate: RepositoryGate, state: "SAFE" | "QUARANTINED") {
+  try {
+    if (state === "SAFE") await gate.release();
+    else await gate.quarantine();
+  } catch (error: unknown) {
+    fastify.log.error({ err: error, state, markerPath: gate.markerPath }, "Repository quarantine marker could not be updated");
+  }
+}
+
 fastify.get("/api/tasks/:id/stream", (req, reply) => {
   const { id } = req.params as { id: string };
   reply.raw.setHeader("Content-Type", "text/event-stream");
@@ -167,9 +303,14 @@ fastify.post("/api/tasks/init", async (req, reply) => {
 
   const normalizedRepoPath = path.resolve(body.repoPath);
 
+  let gate: RepositoryGate | undefined;
+  let repositorySafe = false;
   try {
+    gate = await acquireRepositoryGate(normalizedRepoPath, "INIT");
+    repositorySafe = true;
+    const repositoryRoot = gate.repositoryRoot;
     const target = await resolveRepositoryPath({
-      repositoryRoot: normalizedRepoPath,
+      repositoryRoot,
 
       relativePath: body.targetFileName,
 
@@ -177,15 +318,16 @@ fastify.post("/api/tasks/init", async (req, reply) => {
     });
 
     const test = await resolveRepositoryPath({
-      repositoryRoot: normalizedRepoPath,
+      repositoryRoot,
 
       relativePath: body.testFileName,
 
       allowMissing: true,
     });
 
-    const git = new GitManager(normalizedRepoPath);
+    const git = new GitManager(repositoryRoot);
 
+    repositorySafe = false;
     await git.hardReset();
     await fs.mkdir(path.dirname(target.absolutePath), {
       recursive: true,
@@ -201,7 +343,7 @@ fastify.post("/api/tasks/init", async (req, reply) => {
      * prima della scrittura.
      */
     const writableTarget = await resolveRepositoryPath({
-      repositoryRoot: normalizedRepoPath,
+      repositoryRoot,
 
       relativePath: target.relativePath,
 
@@ -209,7 +351,7 @@ fastify.post("/api/tasks/init", async (req, reply) => {
     });
 
     const writableTest = await resolveRepositoryPath({
-      repositoryRoot: normalizedRepoPath,
+      repositoryRoot,
 
       relativePath: test.relativePath,
 
@@ -225,6 +367,7 @@ fastify.post("/api/tasks/init", async (req, reply) => {
     await fs.writeFile(writableTest.absolutePath, body.testFileContent, "utf8");
 
     await git.commitChanges(`bench: initialize task ${body.taskId}`);
+    repositorySafe = true;
 
     return reply.send({
       success: true,
@@ -232,12 +375,17 @@ fastify.post("/api/tasks/init", async (req, reply) => {
       taskId: body.taskId,
     });
   } catch (error: unknown) {
+    if (error instanceof RepositoryGateError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
     return reply.status(400).send({
       error:
         error instanceof Error
           ? error.message
           : "Path di inizializzazione non valido.",
     });
+  } finally {
+    if (gate && repositorySafe) await finishRepositoryGate(gate, "SAFE");
   }
 });
 
@@ -253,10 +401,32 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
     buildOracleConfig?: unknown;
     functionalTestOracleConfig?: unknown;
     experimentLimits?: unknown;
+    runtimeProfile?: unknown;
+    plannedReplicationIdentity?: unknown;
     executionMode?: "BASELINE" | "MULTI_AGENT";
     isBaseline?: boolean;
   };
-  const normalizedRepoPath = path.resolve(body.repoPath);
+  let normalizedRepoPath = path.resolve(body.repoPath);
+  const runtimeProfileResult = experimentalRuntimeProfileSchema.safeParse(
+    body.runtimeProfile === undefined ? 'PYTHON_PYTEST' : body.runtimeProfile
+  );
+  if (!runtimeProfileResult.success) {
+    return reply.status(400).send({ error: 'runtimeProfile must be PYTHON_PYTEST or JAVA_JUNIT.' });
+  }
+  let oracleConfigs: { buildOracleConfig: unknown; functionalTestOracleConfig: unknown } = {
+    buildOracleConfig: body.buildOracleConfig,
+    functionalTestOracleConfig: body.functionalTestOracleConfig
+  };
+  if (runtimeProfileResult.data === 'JAVA_JUNIT') {
+    if (body.buildOracleConfig !== undefined || body.functionalTestOracleConfig !== undefined) {
+      return reply.status(400).send({ error: 'JAVA_JUNIT derives its Maven commands; omit explicit Oracle configs.' });
+    }
+    try {
+      oracleConfigs = await createJavaOracleConfigs(body.testFiles);
+    } catch (error: unknown) {
+      return reply.status(400).send({ error: error instanceof Error ? error.message : String(error) });
+    }
+  }
   if (
     body.executionMode !== undefined &&
     body.executionMode !== "BASELINE" &&
@@ -291,7 +461,7 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       });
   }
   const buildOracleConfigResult = buildOracleConfigSchema.safeParse(
-    body.buildOracleConfig,
+    oracleConfigs.buildOracleConfig,
   );
   if (!buildOracleConfigResult.success) {
     return reply
@@ -302,7 +472,7 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       });
   }
   const functionalTestOracleConfigResult =
-    functionalTestOracleConfigSchema.safeParse(body.functionalTestOracleConfig);
+    functionalTestOracleConfigSchema.safeParse(oracleConfigs.functionalTestOracleConfig);
   if (!functionalTestOracleConfigResult.success) {
     return reply
       .status(400)
@@ -330,6 +500,15 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       });
   }
 
+  if (body.plannedReplicationIdentity !== undefined) {
+    try {
+      assertReplicationIdentity(body.plannedReplicationIdentity);
+    } catch (error: unknown) {
+      if (!(error instanceof TypeError)) throw error;
+      return reply.status(400).send({ error: error.message });
+    }
+  }
+
   if (experimentExecutionActive) {
     return reply
       .status(409)
@@ -340,8 +519,20 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
   }
   experimentExecutionActive = true;
 
+  let gate: RepositoryGate | undefined;
+  let repositorySafe = false;
   try {
+    gate = await acquireRepositoryGate(normalizedRepoPath, "EXECUTE");
+    normalizedRepoPath = gate.repositoryRoot;
+    repositorySafe = true;
     const category = body.category;
+    const mode: ExperimentMode =
+      isBaseline ? "BASELINE" : "MULTI_AGENT";
+    const executionPlan =
+      createSingleTreatmentExecutionPlan(
+        mode,
+        body.plannedReplicationIdentity
+      );
     let normalizedTargetFiles: readonly string[];
     let normalizedTestFiles: readonly string[];
 
@@ -371,6 +562,9 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
           return resolved.relativePath;
         }),
       );
+      if (runtimeProfileResult.data === 'JAVA_JUNIT') {
+        await validateJavaSandbox(normalizedRepoPath, normalizedTargetFiles, normalizedTestFiles);
+      }
     } catch (error: unknown) {
       return reply.status(400).send({
         error:
@@ -514,6 +708,11 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
           ]),
         }),
       });
+    const functionalTestProfileConfig: FunctionalTestOracleConfig = Object.freeze({
+      ...selectedFunctionalTestOracleConfig,
+      cwd: path.relative(normalizedRepoPath, functionalTestExecutionCwd)
+        .replaceAll("\\", "/") || ".",
+    });
 
     const telemetry = new TelemetryTracker();
     const modelConfig: ExperimentModelConfig = Object.freeze({
@@ -557,15 +756,26 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       ]),
     });
     const git = new GitManager(normalizedRepoPath);
+    const { testHarness, semgrepProfile, javaBuildLauncher } = resolveRuntimeProfile(runtimeProfileResult.data);
     const semgrep = new SemgrepEngine(normalizedRepoPath, semgrepConfig, semgrepProfile);
 
-    const testHarness = new TestHarness();
-    const buildSyntaxOracle = new BuildSyntaxOracle(normalizedRepoPath);
+    const buildSyntaxOracle = new BuildSyntaxOracle(normalizedRepoPath, javaBuildLauncher);
     const promptProfile = DEFAULT_PROMPT_PROFILE;
     const coder = new CoderAgent(llmClient, promptProfile);
     const reviewer = new ReviewerAgent(llmClient, promptProfile);
     const contextBuilder = new ContextBuilder(normalizedRepoPath, promptProfile);
+    const logTelemetry = (): void => {
+      const snapshot = telemetry.getSnapshot();
+      fastify.log.info({
+        taskId: id,
+        tokens: { prompt: snapshot.promptTokens, completion: snapshot.completionTokens, available: snapshot.tokenUsageAvailable },
+        inferenceDurationMs: snapshot.inferenceDurationMs,
+        oracleDurationMs: snapshot.oracleDurationMs,
+        totalDurationMs: snapshot.totalDurationMs
+      }, '[Telemetry] tokens, inferenceDurationMs, oracleDurationMs, totalDurationMs');
+    };
 
+    const runId = randomUUID();
     const fsm = new RefinementFSM(
       id,
       git,
@@ -577,7 +787,13 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       contextBuilder,
       telemetry,
       effectiveExperimentLimits,
-      (evt) => sseListeners.get(id)?.(evt),
+      (evt) => {
+        if (evt.type === 'TELEMETRY_UPDATE') logTelemetry();
+        sseListeners.get(id)?.(evt.type === "PHASE_TRANSITION"
+          ? { ...evt, payload: { ...evt.payload, runId } }
+          : evt);
+      },
+      executionPlan.replication,
     );
 
     const fixtureTargetSources = await readFixtureSources(
@@ -621,17 +837,27 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
 
     telemetry.startRun();
 
+    sessionRuntimeProfiles.set(id, runtimeProfileResult.data);
+    repositorySafe = false;
     const result = isBaseline
       ? await fsm.runBaseline(params)
       : await fsm.runLoop(params);
-    const mode: ExperimentMode = isBaseline ? "BASELINE" : "MULTI_AGENT";
+    if (result.failure?.message === rollbackNotAttempted) {
+      await finishRepositoryGate(gate, "QUARANTINED");
+      sessions.set(id, result);
+      sessionRepoPaths.set(id, normalizedRepoPath);
+      return reply.status(503).send({ error: rollbackNotAttempted, result });
+    }
+    repositorySafe = result.failure?.category !== "ROLLBACK_FAILURE" &&
+      result.rollbackResult?.status !== "FAILED";
+    logTelemetry();
 
     const experimentProfile: ExperimentProfileV3 = Object.freeze({
       oracleProfileId: DEFAULT_ORACLE_PROFILE.id,
       promptProfileId: promptProfile.id,
       semgrepProfileId: semgrepProfile.id,
       buildOracleConfig: selectedBuildOracleConfig,
-      functionalTestOracleConfig: selectedFunctionalTestOracleConfig,
+      functionalTestOracleConfig: functionalTestProfileConfig,
       semgrepConfig,
       modelConfig,
       limits: effectiveExperimentLimits,
@@ -652,17 +878,35 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
       id,
       selectedFunctionalTestOracleConfig,
     );
-    let runId: string;
-
     try {
-      runId = await telemetryStorage.saveRun(
-        result,
-        mode,
-        modelConfig,
-        category,
-        experimentProfile,
-        fixtureTargetSources,
-        fixtureTestSources
+      const replicationIdentity =
+        fsm.getReplicationIdentity();
+      if (replicationIdentity === undefined) {
+        throw new Error(
+          "Il run pianificato non contiene replication identity.",
+        );
+      }
+
+      await telemetryStorage.saveRun(
+        { ...result, runId },
+        {
+          mode,
+          modelConfig,
+          category,
+          experimentProfile,
+          targetSources: fixtureTargetSources,
+          testSources: fixtureTestSources,
+          fixtureVersion: FIXTURE_SNAPSHOT_VERSION,
+          runtimeIdentity: {
+            runtime: process.version,
+            identityObserved: true,
+          },
+          semgrepProfile,
+          oracleRequirements: DEFAULT_ORACLE_PROFILE.requirements,
+          plannedReplicationIdentity: executionPlan.replication,
+          runtimeReplicationIdentity: replicationIdentity,
+          runtimeRecords: fsm.getV5RuntimeRecords(),
+        }
       );
     } catch (error: unknown) {
       const persistenceFailure: ExecutionFailure = {
@@ -757,6 +1001,9 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
     sessionBuildOracleConfigs.set(id, selectedBuildOracleConfig);
     return reply.send(persistedResult);
   } catch (error: unknown) {
+    if (error instanceof RepositoryGateError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
     const message =
       error instanceof Error
         ? {
@@ -779,12 +1026,181 @@ fastify.post("/api/tasks/:id/execute", async (req, reply) => {
           : "Errore imprevisto durante l'esecuzione del task.",
     });
   } finally {
+    if (gate && repositorySafe) await finishRepositoryGate(gate, "SAFE");
     experimentExecutionActive = false;
   }
 });
 
+fastify.post("/api/tasks/:id/execute-paired", async (req, reply) => {
+  const { id } = req.params as { id: string };
+  const body = req.body as Record<string, unknown> | null;
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return reply.status(400).send({ error: "Paired execution request body must be an object." });
+  }
+  const isStringArray = (value: unknown): value is string[] =>
+    Array.isArray(value) &&
+    value.every((entry) => typeof entry === "string" && entry.trim().length > 0);
+
+  if (
+    typeof body.sourceRepository !== "string" ||
+    body.sourceRepository.trim().length === 0 ||
+    typeof body.issueSpec !== "string" ||
+    body.issueSpec.trim().length === 0 ||
+    (body.category !== "REPAIR" && body.category !== "CREATE") ||
+    !isStringArray(body.targetFiles) ||
+    body.targetFiles.length === 0 ||
+    !isStringArray(body.testFiles) ||
+    body.testFiles.length === 0 ||
+    (body.fixtureFiles !== undefined && !isStringArray(body.fixtureFiles))
+  ) {
+    return reply.status(400).send({
+      error: "Paired execution requires a source repository, issue specification, category, target files, and test files.",
+    });
+  }
+
+  const runtimeProfileResult = experimentalRuntimeProfileSchema.safeParse(
+    body.runtimeProfile === undefined ? "PYTHON_PYTEST" : body.runtimeProfile,
+  );
+  if (!runtimeProfileResult.success) {
+    return reply.status(400).send({
+      error: "runtimeProfile must be PYTHON_PYTEST or JAVA_JUNIT.",
+    });
+  }
+  const modelConfigResult = body.modelConfig === undefined
+    ? undefined
+    : modelSessionConfigSchema.safeParse(body.modelConfig);
+  if (modelConfigResult !== undefined && !modelConfigResult.success) {
+    return reply.status(400).send({
+      error: "Configurazione modello non valida.",
+      details: modelConfigResult.error.flatten(),
+    });
+  }
+
+  const buildOracleConfigResult = body.buildOracleConfig === undefined
+    ? undefined
+    : buildOracleConfigSchema.safeParse(body.buildOracleConfig);
+  const functionalOracleConfigResult = body.functionalTestOracleConfig === undefined
+    ? undefined
+    : functionalTestOracleConfigSchema.safeParse(body.functionalTestOracleConfig);
+  if (runtimeProfileResult.data === "PYTHON_PYTEST") {
+    if (
+      buildOracleConfigResult === undefined ||
+      functionalOracleConfigResult === undefined ||
+      !buildOracleConfigResult.success ||
+      !functionalOracleConfigResult.success
+    ) {
+      return reply.status(400).send({
+        error: "PYTHON_PYTEST paired execution requires valid build and test oracle configurations.",
+      });
+    }
+  } else if (body.buildOracleConfig !== undefined || body.functionalTestOracleConfig !== undefined) {
+    return reply.status(400).send({
+      error: `${runtimeProfileResult.data} derives its oracle configurations; explicit configurations are not allowed.`,
+    });
+  }
+
+  let approvedSourceRepository: string;
+  try {
+    approvedSourceRepository = await authorizePairedSourceRepository(body.sourceRepository);
+  } catch (error: unknown) {
+    if (error instanceof PairedSourceAuthorizationError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
+    throw error;
+  }
+  if (pairedExecutionActive) {
+    return reply.status(409).send({ error: "A paired execution is already in progress." });
+  }
+  pairedExecutionActive = true;
+
+  try {
+    const input: PairedExecutionInput = {
+      approvedDisposableSourceRepository: approvedSourceRepository,
+      taskId: id,
+      category: body.category,
+      issueSpec: body.issueSpec,
+      targetFiles: body.targetFiles,
+      testFiles: body.testFiles,
+      fixtureFiles: body.fixtureFiles === undefined ? [] : body.fixtureFiles,
+      runtimeProfile: runtimeProfileResult.data,
+      ...(modelConfigResult === undefined ? {} : { modelConfig: modelConfigResult.data }),
+      ...(buildOracleConfigResult === undefined || !buildOracleConfigResult.success
+        ? {}
+        : { buildOracleConfig: buildOracleConfigResult.data }),
+      ...(functionalOracleConfigResult === undefined || !functionalOracleConfigResult.success
+        ? {}
+        : { functionalTestOracleConfig: functionalOracleConfigResult.data }),
+    };
+    const result = await executeAuthoritativePair(input, {
+      executeEndpoint: async (taskId, executionRequest) => {
+        const response = await fastify.inject({
+          method: "POST",
+          url: `/api/tasks/${encodeURIComponent(taskId)}/execute`,
+          payload: executionRequest,
+        });
+        return { statusCode: response.statusCode, body: response.json() as unknown };
+      },
+      readStoredRun: async (runId) => {
+        const run = await telemetryStorage.getRun(runId);
+        return run?.schemaVersion === 5 ? run : null;
+      },
+      readAuthoritativePairing: async () =>
+        (await telemetryStorage.getAggregatedMetrics()).authoritativePairing,
+    });
+    const evidences = result.status === "COMPLETE"
+      ? [result.baseline, result.multiAgent]
+      : result.completedRuns;
+    const baseline = evidences.find((evidence) => evidence.mode === "BASELINE");
+    const multiAgent = evidences.find((evidence) => evidence.mode === "MULTI_AGENT");
+    const statusCode = result.status === "COMPLETE"
+      ? 200
+      : result.status === "NON_COMPARABLE"
+        ? 422
+        : 207;
+    return reply.status(statusCode).send({
+      pairStatus: result.status,
+      identity: result.identity,
+      runIds: {
+        baseline: baseline?.runId ?? null,
+        multiAgent: multiAgent?.runId ?? null,
+      },
+      baseline: summarizePairedTreatment(baseline),
+      multiAgent: summarizePairedTreatment(multiAgent),
+      ...(result.status === "COMPLETE" ? {} : { failure: result.failure }),
+      cleanup: result.cleanup,
+      ...(result.status !== "COMPLETE" && result.cleanup.status === "RETAINED"
+        ? { repositoryPaths: result.repositoryPaths }
+        : {}),
+      ...(result.authoritativePair === undefined
+        ? {}
+        : { authoritativePair: result.authoritativePair }),
+    });
+  } catch (error: unknown) {
+    if (error instanceof RepositoryGateError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
+    if (error instanceof TypeError) {
+      return reply.status(400).send({ error: error.message });
+    }
+    fastify.log.error({ taskId: id, error }, "Paired execution preparation failed");
+    return reply.status(409).send({
+      pairStatus: "INCOMPLETE",
+      identity: null,
+      runIds: { baseline: null, multiAgent: null },
+      baseline: null,
+      multiAgent: null,
+      failure: {
+        phase: "PREPARATION",
+        message: error instanceof Error ? error.message : String(error),
+      },
+    });
+  } finally {
+    pairedExecutionActive = false;
+  }
+});
+
 fastify.get("/api/analytics/summary", async (req, reply) => {
-  const query = req.query as { category?: string; modelName?: string };
+  const query = req.query as { category?: string; modelName?: string; runtime?: string };
   if (
     query.category &&
     query.category !== "REPAIR" &&
@@ -792,13 +1208,18 @@ fastify.get("/api/analytics/summary", async (req, reply) => {
   ) {
     return reply.status(400).send({ error: "Filtro category non valido." });
   }
+  if (query.runtime !== undefined && !isAnalyticsRuntime(query.runtime)) {
+    return reply.status(400).send({ error: "Filtro runtime non valido." });
+  }
   const filters: RunHistoryFilters = {
     ...(query.category
       ? { category: query.category as ExperimentCategory }
       : {}),
     ...(query.modelName ? { modelName: query.modelName } : {}),
+    ...(query.runtime ? { runtime: query.runtime as AnalyticsRuntime } : {}),
   };
-  return reply.send(await telemetryStorage.getAggregatedMetrics(filters));
+  const diagnostics = artifactDiagnostics(reply);
+  return reply.send(await telemetryStorage.getAggregatedMetrics(filters, diagnostics.onError));
 });
 
 fastify.get("/api/analytics/history", async (req, reply) => {
@@ -806,7 +1227,12 @@ fastify.get("/api/analytics/history", async (req, reply) => {
     mode?: string;
     category?: string;
     modelName?: string;
+    runtime?: string;
+    diagnostics?: string;
   };
+  if (query.diagnostics !== undefined && query.diagnostics !== 'true') {
+    return reply.status(400).send({ error: 'diagnostics must be true when specified.' });
+  }
   if (query.mode && query.mode !== "BASELINE" && query.mode !== "MULTI_AGENT") {
     return reply.status(400).send({ error: "Filtro mode non valido." });
   }
@@ -817,19 +1243,25 @@ fastify.get("/api/analytics/history", async (req, reply) => {
   ) {
     return reply.status(400).send({ error: "Filtro category non valido." });
   }
+  if (query.runtime !== undefined && !isAnalyticsRuntime(query.runtime)) {
+    return reply.status(400).send({ error: "Filtro runtime non valido." });
+  }
   const filters: RunHistoryFilters = {
     ...(query.mode ? { mode: query.mode as ExperimentMode } : {}),
     ...(query.category
       ? { category: query.category as ExperimentCategory }
       : {}),
     ...(query.modelName ? { modelName: query.modelName } : {}),
+    ...(query.runtime ? { runtime: query.runtime as AnalyticsRuntime } : {}),
   };
-  return reply.send(await telemetryStorage.listRuns(filters));
+  const diagnostics = artifactDiagnostics(reply);
+  const runs = await telemetryStorage.listRuns(filters, diagnostics.onError);
+  return reply.send(query.diagnostics === 'true' ? { runs, errors: diagnostics.errors } : runs);
 });
 
 fastify.get("/api/analytics/compare/:taskId", async (req, reply) => {
   const { taskId } = req.params as { taskId: string };
-  const query = req.query as { category?: string; modelName?: string };
+  const query = req.query as { category?: string; modelName?: string; runtime?: string };
   if (
     query.category &&
     query.category !== "REPAIR" &&
@@ -837,11 +1269,15 @@ fastify.get("/api/analytics/compare/:taskId", async (req, reply) => {
   ) {
     return reply.status(400).send({ error: "Filtro category non valido." });
   }
+  if (query.runtime !== undefined && !isAnalyticsRuntime(query.runtime)) {
+    return reply.status(400).send({ error: "Filtro runtime non valido." });
+  }
   const comparison = await telemetryStorage.compareTask(taskId, {
     ...(query.category
       ? { category: query.category as ExperimentCategory }
       : {}),
     ...(query.modelName ? { modelName: query.modelName } : {}),
+    ...(query.runtime ? { runtime: query.runtime as AnalyticsRuntime } : {}),
   });
   if (!comparison.baseline && !comparison.multiAgent) {
     return reply
@@ -923,6 +1359,11 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
       });
   }
   const functionalTestOracleConfig = sessionFunctionalTestOracleConfigs.get(id);
+  const runtimeProfile = sessionRuntimeProfiles.get(id);
+  if (runtimeProfile === undefined) {
+    return reply.status(409).send({ error: 'The session runtime profile is unavailable.' });
+  }
+  const { testHarness, semgrepProfile, javaBuildLauncher } = resolveRuntimeProfile(runtimeProfile);
 
   if (!functionalTestOracleConfig) {
     return reply.status(409).send({
@@ -930,18 +1371,10 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         "La configurazione Functional Test Oracle associata alla sessione non è stata registrata.",
     });
   }
-  const requestedRepoPath = path.resolve(body.repoPath);
-  if (requestedRepoPath !== expectedRepoPath) {
-    return reply
-      .status(409)
-      .send({
-        error:
-          "Il repository indicato non corrisponde a quello verificato durante il run.",
-      });
-  }
-  const normalizedOverrideDiff = body.overrideDiff?.trim();
+  if (!await validateSessionRepositoryPath(reply, body.repoPath, expectedRepoPath)) return reply;
+  const overrideDiff = body.overrideDiff;
   const isHumanOverride =
-    normalizedOverrideDiff !== undefined && normalizedOverrideDiff.length > 0;
+    overrideDiff !== undefined && overrideDiff.trim().length > 0;
   if (!session.initialHead) {
     return reply
       .status(409)
@@ -991,22 +1424,38 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
       .send({ error: "La sessione non contiene una patch autonoma finale." });
   }
   const diffToApply = isHumanOverride
-    ? normalizedOverrideDiff
+    ? overrideDiff
     : session.finalPatch!;
   if (!diffToApply) {
     return reply
       .status(400)
       .send({ error: "Nessuna patch valida fornita per la finalizzazione." });
   }
-  const git = new GitManager(expectedRepoPath);
   const patchScope: PatchScope = {
     category: session.category,
     targetFiles: session.targetFiles,
     testFiles: session.testFiles,
   };
+  if (finalizationInProgress.has(id) || sessions.get(id) !== session) {
+    return reply.status(409).send({ error: "La sessione è cambiata durante la finalizzazione." });
+  }
   finalizationInProgress.add(id);
   let approvalCommitHash: string | undefined;
+  let observedHumanFinalization: Omit<HumanFinalizationV5, 'commitHash'> | undefined;
+  let gate: RepositoryGate | undefined;
+  let repositorySafe = false;
+  let unconfirmedCleanup = false;
   try {
+    gate = await acquireRepositoryGate(expectedRepoPath, "APPROVE", session.initialHead);
+    repositorySafe = true;
+    if (isHumanOverride && runtimeProfile === 'JAVA_JUNIT') {
+      try {
+        await validateJavaSandbox(gate.repositoryRoot, session.targetFiles, session.testFiles);
+      } catch (error: unknown) {
+        return reply.status(400).send({ error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    const git = new GitManager(gate.repositoryRoot);
     const currentHead = await git.getHead();
     if (currentHead !== session.initialHead) {
       return reply
@@ -1028,11 +1477,13 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
       });
     }
     let applicability: OracleResult<"APPLICABILITY">;
+    const patchPolicy = isHumanOverride ? "CANONICAL" : "COMPATIBILITY";
     try {
       applicability = await git.evaluateApplicability(
         diffToApply,
         patchScope,
         true,
+        patchPolicy,
       );
     } catch (error: unknown) {
       throw new FinalizationGateError(
@@ -1074,10 +1525,18 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         503,
       );
     }
-    await git.applyPatch(diffToApply, patchScope, certifiedApplyMode);
+    repositorySafe = false;
+    try {
+      await git.applyPatch(diffToApply, patchScope, certifiedApplyMode, patchPolicy);
+    } catch (error: unknown) {
+      if (error instanceof CanonicalPatchApplicabilityError) {
+        throw new FinalizationGateError(error.message, 409);
+      }
+      throw error;
+    }
     if (isHumanOverride) {
-      const buildSyntax = new BuildSyntaxOracle(expectedRepoPath);
-      const semgrep = new SemgrepEngine(expectedRepoPath, {
+      const buildSyntax = new BuildSyntaxOracle(gate.repositoryRoot, javaBuildLauncher);
+      const semgrep = new SemgrepEngine(gate.repositoryRoot, {
         command: "semgrep",
         timeoutMs: 60_000,
         envAllowList: Object.freeze([
@@ -1092,21 +1551,32 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         semgrepProfile,
       );
 
-      const testHarness = new TestHarness();
       const buildResult = await buildSyntax.evaluate({
         config: buildOracleConfig,
         required: true,
       });
+      if (hasUnconfirmedCleanup(buildResult)) {
+        unconfirmedCleanup = true;
+        throw new FinalizationGateError(rollbackNotAttempted, 503);
+      }
       const semgrepResult = await semgrep.evaluate({
         targetFiles: session.targetFiles,
         patchDiff: diffToApply,
         category: session.category,
         required: true,
       });
+      if (hasUnconfirmedCleanup(semgrepResult)) {
+        unconfirmedCleanup = true;
+        throw new FinalizationGateError(rollbackNotAttempted, 503);
+      }
       const functionalResult = await testHarness.evaluate({
         config: functionalTestOracleConfig,
         required: true,
       });
+      if (hasUnconfirmedCleanup(functionalResult)) {
+        unconfirmedCleanup = true;
+        throw new FinalizationGateError(rollbackNotAttempted, 503);
+      }
 
       try {
         assertBuildSyntaxResultInvariants(
@@ -1129,12 +1599,13 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         );
       }
 
-      const overrideDecision = decideOracleResults([
+      const verification = [
         applicability,
         buildResult,
         semgrepResult,
         functionalResult,
-      ]);
+      ];
+      const overrideDecision = decideOracleResults(verification);
 
       if (
         overrideDecision.hasInvariantViolation
@@ -1172,10 +1643,18 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
           422,
         );
       }
+      observedHumanFinalization = {
+        owner: 'HUMAN',
+        baseCommitHash: currentHead,
+        patch: diffToApply,
+        patchHash: PATCH_HASH_V1(diffToApply),
+        verification,
+      };
     }
     approvalCommitHash = await git.commitChanges(
       `fix(agent): risoluzione issue ${id} [${isHumanOverride ? "Human-Augmented" : "Autonomous"}]`,
     );
+    repositorySafe = true;
     const commitHash = approvalCommitHash;
 
     const updated: WorkbenchSessionState = {
@@ -1185,16 +1664,31 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
       finalPatch: diffToApply,
       approvalCommitHash: commitHash,
       isHumanAugmented: isHumanOverride,
-      terminationReason: isHumanOverride
-        ? "Human Override verificato dagli stessi gate e approvato."
-        : "Patch autonoma verificata e approvata.",
     };
     sessions.set(id, updated);
-    if (session.runId) await telemetryStorage.updateRun(session.runId, updated);
+    if (session.runId) await telemetryStorage.updateRun(
+      session.runId,
+      updated,
+      observedHumanFinalization === undefined
+        ? undefined : { ...observedHumanFinalization, commitHash },
+    );
     sseListeners.get(id)?.({ type: "ITERATION_COMPLETE", payload: updated });
 
     return reply.send({ success: true, commitHash, alreadyApproved: false });
   } catch (error: unknown) {
+    if (error instanceof RepositoryGateError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
+    if (unconfirmedCleanup && gate) {
+      await finishRepositoryGate(gate, "QUARANTINED");
+      sessions.set(id, { ...session, finalizationStatus: "NOT_FINALIZED" });
+      return reply.status(503).send({
+        error: rollbackNotAttempted,
+        status: "INFRASTRUCTURE_ERROR",
+        finalizationStatus: "NOT_FINALIZED",
+        recoverable: false,
+      });
+    }
     const originalError = error;
     if (approvalCommitHash) {
       const committedSession: WorkbenchSessionState = {
@@ -1204,8 +1698,6 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         finalPatch: diffToApply,
         approvalCommitHash,
         isHumanAugmented: isHumanOverride,
-        terminationReason:
-          "La patch è stata committata, ma la persistenza o la pubblicazione dello stato finale non è riuscita.",
       };
       sessions.set(id, committedSession);
       fastify.log.error(
@@ -1232,16 +1724,15 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
           committed: true,
         });
     }
-    const rollbackResult = await git.rollback(session.initialHead);
+    repositorySafe = false;
+    if (!gate) throw originalError;
+    const rollbackResult = await new GitManager(gate.repositoryRoot).rollback(session.initialHead);
     if (rollbackResult.status === "FAILED") {
       const updated: WorkbenchSessionState = {
         ...session,
         autonomousStatus,
         finalizationStatus: "NOT_FINALIZED",
         rollbackResult,
-        terminationReason:
-          rollbackResult.message ??
-          "La finalizzazione è fallita e il repository non è stato ripristinato completamente.",
       };
       sessions.set(id, updated);
 
@@ -1273,6 +1764,7 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
           rollbackResult,
         });
     }
+    repositorySafe = true;
     const restoredSession: WorkbenchSessionState = {
       ...session,
       rollbackResult,
@@ -1312,6 +1804,7 @@ fastify.post("/api/tasks/:id/approve", async (req, reply) => {
         rollbackResult,
       });
   } finally {
+    if (gate && repositorySafe) await finishRepositoryGate(gate, "SAFE");
     finalizationInProgress.delete(id);
   }
 });
@@ -1382,29 +1875,23 @@ fastify.post("/api/tasks/:id/reject", async (req, reply) => {
         error: "Il repository associato alla sessione non è stato registrato.",
       });
   }
-  const requestedRepoPath = path.resolve(body.repoPath);
-  if (requestedRepoPath !== expectedRepoPath) {
-    return reply
-      .status(409)
-      .send({
-        error:
-          "Il repository indicato non corrisponde a quello verificato durante il run.",
-      });
-  }
+  if (!await validateSessionRepositoryPath(reply, body.repoPath, expectedRepoPath)) return reply;
 
-  const git = new GitManager(expectedRepoPath);
+  if (finalizationInProgress.has(id) || sessions.get(id) !== session) {
+    return reply.status(409).send({ error: "La sessione è cambiata durante la finalizzazione." });
+  }
   finalizationInProgress.add(id);
+  let gate: RepositoryGate | undefined;
+  let repositorySafe = false;
   try {
-    const rollbackResult = await git.rollback(session.initialHead);
+    gate = await acquireRepositoryGate(expectedRepoPath, "REJECT", session.initialHead);
+    const rollbackResult = await new GitManager(gate.repositoryRoot).rollback(session.initialHead);
     if (rollbackResult.status === "FAILED") {
-      const updated: WorkbenchSessionState = {
+        const updated: WorkbenchSessionState = {
         ...session,
         autonomousStatus,
         finalizationStatus: "NOT_FINALIZED",
         rollbackResult,
-        terminationReason:
-          rollbackResult.message ??
-          "Il rollback non ha ripristinato completamente il repository.",
       };
       sessions.set(id, updated);
       if (session.runId) {
@@ -1423,13 +1910,12 @@ fastify.post("/api/tasks/:id/reject", async (req, reply) => {
           rollbackResult,
         });
     }
+    repositorySafe = true;
     const updated: WorkbenchSessionState = {
       ...session,
       autonomousStatus,
       finalizationStatus: "REJECTED",
       rollbackResult,
-      terminationReason:
-        "Sessione scartata e repository ripristinato all’HEAD iniziale.",
     };
     sessions.set(id, updated);
     if (session.runId) {
@@ -1443,6 +1929,9 @@ fastify.post("/api/tasks/:id/reject", async (req, reply) => {
       rollbackResult,
     });
   } catch (error: unknown) {
+    if (error instanceof RepositoryGateError) {
+      return reply.status(error.statusCode).send({ error: error.message });
+    }
     fastify.log.error(
       {
         taskId: id,
@@ -1466,6 +1955,7 @@ fastify.post("/api/tasks/:id/reject", async (req, reply) => {
             : "Errore durante il rollback della sessione.",
       });
   } finally {
+    if (gate && repositorySafe) await finishRepositoryGate(gate, "SAFE");
     finalizationInProgress.delete(id);
   }
 });
@@ -1504,4 +1994,9 @@ const start = async () => {
     process.exit(1);
   }
 };
-start();
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+) {
+  void start();
+}

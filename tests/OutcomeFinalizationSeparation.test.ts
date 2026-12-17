@@ -10,8 +10,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import {
-    ContextBuilder
-} from '../src/orchestration/ContextBuilder.js';
+    DEFAULT_PROMPT_PROFILE
+} from '../src/inference/PromptProfile.js';
 
 import {
     TelemetryStorage
@@ -19,7 +19,8 @@ import {
 
 import type {
     ExperimentModelConfig,
-    ExperimentProfile
+    ExperimentProfile,
+    ExperimentProfileV3
 } from '../src/types/analytics.js';
 
 import type {
@@ -33,6 +34,20 @@ import type {
 import {
     DEFAULT_ORACLE_PROFILE
 } from '../src/verification/OracleDecision.js';
+import {
+    DEFAULT_SEMGREP_PROFILE
+} from '../src/verification/SemgrepProfile.js';
+import {
+    PATCH_HASH_V1
+} from '../src/types/experimentV5.js';
+
+const PATCH_DIFF = [
+    '--- a/src/target.py',
+    '+++ b/src/target.py',
+    '@@ -1 +1 @@',
+    '-return False',
+    '+return True'
+].join('\n');
 
 const createModelConfig = ():
     ExperimentModelConfig => ({
@@ -107,12 +122,15 @@ const createFunctionalTestConfig = ():
 const createExperimentProfile = (
     taskId: string,
     modelConfig: ExperimentModelConfig
-): ExperimentProfile => ({
+): ExperimentProfileV3 => ({
     oracleProfileId:
         DEFAULT_ORACLE_PROFILE.id,
 
+    semgrepProfileId:
+        DEFAULT_SEMGREP_PROFILE.id,
+
     promptProfileId:
-        ContextBuilder.PROMPT_PROFILE_ID,
+        DEFAULT_PROMPT_PROFILE.id,
 
     buildOracleConfig: {
         command:
@@ -174,6 +192,9 @@ const createExperimentProfile = (
 
         category:
             'REPAIR',
+
+        issueSpec:
+            'Verificare la separazione tra outcome autonomo e finalizzazione umana.',
 
         targetFiles: [
             'src/target.py'
@@ -300,6 +321,12 @@ const createTestExecutionReport = (
     rawStderr:
         '',
 
+    stdoutTruncated:
+        false,
+
+    stderrTruncated:
+        false,
+
     executionDurationMs:
         10
 });
@@ -333,7 +360,7 @@ const createPassingOracleResults = (
                     'GIT',
 
                 patchHash:
-                    'passing-patch-hash'
+                    PATCH_HASH_V1(PATCH_DIFF)
             }
         },
 
@@ -384,7 +411,13 @@ const createPassingOracleResults = (
                     '',
 
                 stderr:
-                    ''
+                    '',
+
+                stdoutTruncated:
+                    false,
+
+                stderrTruncated:
+                    false
             }
         },
 
@@ -487,13 +520,7 @@ const createSession = (
             )
             : [];
 
-    const patchDiff = [
-        '--- a/src/target.py',
-        '+++ b/src/target.py',
-        '@@ -1 +1 @@',
-        '-return False',
-        '+return True'
-    ].join('\n');
+    const patchDiff = PATCH_DIFF;
 
     /*
      * BE-P0-16:
@@ -553,7 +580,7 @@ const createSession = (
                 patchDiff,
 
                 patchHash:
-                    `patch-${taskId}`,
+                    PATCH_HASH_V1(patchDiff),
 
                 isApplicable:
                     true,
@@ -590,6 +617,9 @@ const createSession = (
 
                     oracleDurationMs:
                         10,
+
+                    oracleDurationAvailable:
+                        true,
 
                     orchestrationOverheadMs:
                         5,
@@ -672,8 +702,15 @@ const createSession = (
                 fuzzyFallbackUsed:
                     false,
 
-                technicalAttempts:
-                    1
+                ...(oracleResults.some(
+                    (result) =>
+                        result.oracle === 'APPLICABILITY'
+                )
+                    ? {
+                        technicalAttempts:
+                            1
+                    }
+                    : {})
             }
         ],
 
@@ -695,6 +732,9 @@ const createSession = (
 
             oracleDurationMs:
                 10,
+
+            oracleDurationAvailable:
+                true,
 
             orchestrationOverheadMs:
                 5,
@@ -808,7 +848,7 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
@@ -817,6 +857,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     );
 
@@ -853,6 +897,12 @@ describe(
                     );
                 }
 
+                if (loaded.schemaVersion === 5) {
+                    throw new Error(
+                        'Questo fixture legacy deve restare StoredRunV4.'
+                    );
+                }
+
                 expect(
                     loaded.session.status
                 ).toBe(
@@ -863,6 +913,12 @@ describe(
                     loaded.session.autonomousStatus
                 ).toBe(
                     'CONVERGED'
+                );
+
+                expect(
+                    loaded.session.terminationReason
+                ).toBe(
+                    'Outcome autonomo del test.'
                 );
 
                 expect(
@@ -958,7 +1014,7 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
@@ -967,6 +1023,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     );
 
@@ -1003,6 +1063,12 @@ describe(
                     );
                 }
 
+                if (loaded.schemaVersion === 5) {
+                    throw new Error(
+                        'Questo fixture legacy deve restare StoredRunV4.'
+                    );
+                }
+
                 expect(
                     loaded.session.status
                 ).toBe(
@@ -1013,6 +1079,12 @@ describe(
                     loaded.session.autonomousStatus
                 ).toBe(
                     'UNRESOLVED'
+                );
+
+                expect(
+                    loaded.session.terminationReason
+                ).toBe(
+                    'Outcome autonomo del test.'
                 );
 
                 expect(
@@ -1107,7 +1179,7 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
@@ -1116,6 +1188,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     );
 
@@ -1152,6 +1228,12 @@ describe(
                     );
                 }
 
+                if (loaded.schemaVersion === 5) {
+                    throw new Error(
+                        'Questo fixture legacy deve restare StoredRunV4.'
+                    );
+                }
+
                 expect(
                     loaded.session.status
                 ).toBe(
@@ -1162,6 +1244,12 @@ describe(
                     loaded.session.autonomousStatus
                 ).toBe(
                     'FAILED'
+                );
+
+                expect(
+                    loaded.session.terminationReason
+                ).toBe(
+                    'Outcome autonomo del test.'
                 );
 
                 expect(
@@ -1251,7 +1339,7 @@ describe(
                     );
 
                 const runId =
-                    await storage.saveRun(
+                    await storage.saveLegacyRun(
                         session,
                         'MULTI_AGENT',
                         modelConfig,
@@ -1260,6 +1348,10 @@ describe(
                         {
                             'src/target.py':
                                 'return False\n'
+                        },
+                        {
+                            'tests/test_target.py':
+                                'def test_target():\n    assert True\n'
                         }
                     );
 

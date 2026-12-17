@@ -1,5 +1,7 @@
 import {
+    afterAll,
     afterEach,
+    beforeAll,
     describe,
     expect,
     it,
@@ -13,6 +15,14 @@ import {
 import {
     SemgrepEngine
 } from '../src/verification/SemgrepEngine.js';
+import { DEFAULT_SEMGREP_PROFILE } from '../src/verification/SemgrepProfile.js';
+import { createSourceFixture } from './helpers/SourceFixture.js';
+
+let fixture: Awaited<ReturnType<typeof createSourceFixture>>;
+beforeAll(async () => {
+    fixture = await createSourceFixture('semgrep-repair-', { 'src/target.py': 'old_value = False\n' });
+});
+afterAll(async () => { await fixture?.cleanup(); });
 
 const patchDiff = [
     '--- a/src/target.py',
@@ -30,7 +40,7 @@ const targetFiles =
 const createEngine =
     (): SemgrepEngine =>
         new SemgrepEngine(
-            '.',
+            fixture.repositoryRoot,
             {
                 command:
                     'semgrep',
@@ -40,7 +50,8 @@ const createEngine =
 
                 envAllowList:
                     []
-            }
+            },
+            DEFAULT_SEMGREP_PROFILE
         );
 
 const mockSemgrepExecution =
@@ -55,6 +66,8 @@ const mockSemgrepExecution =
             ProcessRunner,
             'execute'
         ).mockResolvedValue({
+            stdoutTruncated: false,
+            stderrTruncated: false,
             exitCode:
                 results.length > 0
                     ? 1

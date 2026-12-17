@@ -40,6 +40,12 @@ describe(
             '2026-10-26T08:00:00.000Z',
           status:
             'CONVERGED',
+          autonomousStatus: 'CONVERGED',
+          finalizationStatus: 'NOT_FINALIZED',
+          candidateVerified: true,
+          autonomousRunSucceeded: true,
+          inferenceTimeoutMs: 120_000,
+          tokenUsageAvailable: true,
           totalIterations:
             2,
           totalTokens:
@@ -89,6 +95,12 @@ describe(
       () => {
         const metrics:
           RunQualityMetrics = {
+          candidateVerified: true,
+          autonomousRunSucceeded: true,
+          tokenUsageAvailable: true,
+          coderTokenUsageAvailable: true,
+          reviewerTokenUsageAvailable: true,
+          oracleDurationComparable: true,
           resolutionVerified:
             true,
           testPassRatePct:
@@ -126,21 +138,21 @@ describe(
             true,
           fuzzyFallbackUsed:
             false,
-          patchGrounding: {
+          processPatchGrounding: {
             hunks: 1,
             ungroundedHunks: 0,
             oldSideLines: 1,
             ungroundedLines: 0
           },
-          hallucinationRatePct:
+          processUngroundedOldSideLineRatePct:
             0,
-          ungroundedHunkRatePct:
+          processUngroundedHunkRatePct:
             0,
           patchFlappingDetected:
             false,
-          addedLines:
+          processAddedLines:
             1,
-          deletedLines:
+          processDeletedLines:
             1,
           promptTokens:
             100,
@@ -159,7 +171,12 @@ describe(
           inferenceDurationMs:
             6_000,
           oracleDurationMs:
-            2_000
+            2_000,
+          finalPatchGrounding: { hunks: 1, ungroundedHunks: 0, oldSideLines: 1, ungroundedLines: 0 },
+          finalUngroundedOldSideLineRatePct: 0,
+          finalUngroundedHunkRatePct: 0,
+          finalAddedLines: 1,
+          finalDeletedLines: 1
         };
 
         expect(
@@ -185,6 +202,16 @@ describe(
       () => {
         const metrics:
           ModeAggregateMetrics = {
+          invalidRunCount: 0,
+          rawConvergenceNumerator: 1,
+          rawConvergenceDenominator: 2,
+          rawConvergenceRatePct: 50,
+          validRunConvergenceNumerator: 1,
+          validRunConvergenceDenominator: 2,
+          validRunConvergenceRatePct: 50,
+          oracleDurationComparableRunCount: 2,
+          oracleDurationExcludedLegacyRunCount: 0,
+          convergenceDistributionInvalidRunCount: 0,
           runCount:
             2,
           resolvedCount:
@@ -199,14 +226,16 @@ describe(
             2_000,
           averageResidualSastFindings:
             0,
-          averageAddedLines:
+          averageProcessAddedLines:
             1,
-          averageDeletedLines:
+          averageProcessDeletedLines:
             1,
-          hallucinationRatePct:
+          processUngroundedOldSideLineRatePct:
             0,
-          ungroundedHunkRatePct:
+          processUngroundedHunkRatePct:
             0,
+          finalUngroundedOldSideLineRatePct: 0,
+          finalUngroundedHunkRatePct: 0,
           convergenceDistribution: {
             '1': 1,
             '2': 1,

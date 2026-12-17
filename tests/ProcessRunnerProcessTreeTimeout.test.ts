@@ -2,12 +2,15 @@ import {
     afterEach,
     describe,
     expect,
-    it
+    it,
+    jest
 } from '@jest/globals';
 
+import childProcess from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { PassThrough } from 'node:stream';
 
 import {
     ProcessRunner
@@ -458,11 +461,11 @@ describe(
                         false
                     );
 
-                    /*
-                     * Il processo tree killer può completare pochi istanti
-                     * dopo la chiusura osservata del parent, soprattutto
-                     * su Windows dove viene utilizzato taskkill.
-                     */
+                    if (process.platform === 'win32' && parentPid !== null && childPid !== null) {
+                        expect(isProcessAlive(parentPid)).toBe(false);
+                        expect(isProcessAlive(childPid)).toBe(false);
+                    }
+
                     await wait(
                         250
                     );
@@ -590,3 +593,89 @@ describe(
         );
     }
 );
+
+describe('Windows timeout completion', () => {
+    const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
+    if (!platformDescriptor) {
+        throw new Error('process.platform descriptor is unavailable');
+    }
+
+    afterEach(() => {
+        Object.defineProperty(process, 'platform', platformDescriptor);
+        jest.restoreAllMocks();
+        jest.useRealTimers();
+    });
+
+    function startTimeout() {
+        Object.defineProperty(process, 'platform', { ...platformDescriptor, value: 'win32' });
+        jest.useFakeTimers();
+
+        const root = Object.assign(new childProcess.ChildProcess(), {
+            pid: 1234,
+            stdout: new PassThrough(),
+            stderr: new PassThrough()
+        });
+        const killer = new childProcess.ChildProcess();
+        const spawn = jest.spyOn(childProcess, 'spawn')
+            .mockReturnValueOnce(root)
+            .mockReturnValueOnce(killer);
+        const fallback = jest.spyOn(root, 'kill').mockReturnValue(true);
+        const result = ProcessRunner.execute('fixture', [], {
+            cwd: '.',
+            timeoutMs: PROCESS_TIMEOUT_MS,
+            envAllowList: []
+        });
+        const finished = jest.fn();
+        void result.then(finished);
+        root.stdout.write('partial stdout');
+        root.stderr.write('partial stderr');
+        jest.advanceTimersByTime(PROCESS_TIMEOUT_MS);
+
+        return { root, killer, spawn, fallback, result, finished };
+    }
+
+    it('waits for taskkill after root closure and preserves partial output', async () => {
+        const { root, killer, spawn, result, finished } = startTimeout();
+        expect(spawn).toHaveBeenLastCalledWith('taskkill', ['/pid', '1234', '/T', '/F'], expect.anything());
+
+        root.emit('close', null, 'SIGKILL');
+        await Promise.resolve();
+        expect(finished).not.toHaveBeenCalled();
+
+        killer.emit('close', 0, null);
+        await expect(result).resolves.toMatchObject({
+            timedOut: true,
+            stdout: 'partial stdout',
+            stderr: 'partial stderr',
+            executionError: expect.stringContaining('UNCONFIRMED_PROCESS_CLEANUP')
+        });
+    });
+
+    it('reports taskkill failure and waits for the root to close after fallback', async () => {
+        const { root, killer, fallback, result, finished } = startTimeout();
+        killer.emit('close', 1, null);
+        expect(fallback).toHaveBeenCalledWith('SIGKILL');
+        await Promise.resolve();
+        expect(finished).not.toHaveBeenCalled();
+
+        root.emit('close', null, 'SIGKILL');
+        await expect(result).resolves.toMatchObject({
+            timedOut: true,
+            executionError: expect.stringMatching(/^UNCONFIRMED_PROCESS_CLEANUP:.*exit code 1/)
+        });
+    });
+
+    it('reports unconfirmed cleanup when taskkill is still pending at grace expiry', async () => {
+        const { root, result, finished } = startTimeout();
+        root.emit('close', null, 'SIGKILL');
+        jest.advanceTimersByTime(4_999);
+        await Promise.resolve();
+        expect(finished).not.toHaveBeenCalled();
+
+        jest.advanceTimersByTime(1);
+        await expect(result).resolves.toMatchObject({
+            timedOut: true,
+            executionError: expect.stringMatching(/^UNCONFIRMED_PROCESS_CLEANUP:.*grazia.*taskkill/)
+        });
+    });
+});

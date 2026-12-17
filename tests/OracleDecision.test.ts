@@ -55,7 +55,9 @@ function buildSyntaxResult(
             : null,
       timedOut: false,
       stdout: '',
-      stderr: ''
+      stderr: '',
+      stdoutTruncated: false,
+      stderrTruncated: false
     }
   };
 }
@@ -152,7 +154,9 @@ function functionalTestResult(
         stderr: '',
         rawStdout: '',
         rawStderr: '',
-        executionDurationMs: 1
+        executionDurationMs: 1,
+        stdoutTruncated: false,
+        stderrTruncated: false
       }
     }
   };

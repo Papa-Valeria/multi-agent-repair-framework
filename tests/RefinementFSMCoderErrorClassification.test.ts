@@ -27,6 +27,9 @@ import type {
 import {
     RefinementFSM
 } from '../src/orchestration/RefinementFSM.js';
+import {
+    DEFAULT_EXPERIMENT_LIMITS
+} from '../src/inference/ExperimentLimitsConfig.js';
 
 import {
     TelemetryTracker
@@ -184,7 +187,8 @@ const createFsm =
                 coder,
                 reviewer,
                 contextBuilder,
-                new TelemetryTracker()
+                new TelemetryTracker(),
+                DEFAULT_EXPERIMENT_LIMITS
             );
 
         return {
@@ -422,15 +426,14 @@ describe(
                         expect(
                             coder.generatePatch
                         ).toHaveBeenCalledTimes(
-                            RefinementFSM.MAX_ITERATIONS
+                            DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         );
 
                         expect(
                             contextBuilder
                                 .buildRefinementPayload
                         ).toHaveBeenCalledTimes(
-                            RefinementFSM.MAX_ITERATIONS -
-                            1
+                            DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         );
 
                         expect(
@@ -446,13 +449,17 @@ describe(
                                 'CoderPatchGenerationError',
 
                             iteration:
-                                RefinementFSM.MAX_ITERATIONS
+                                DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         });
 
+                        expect(result.status).toBe('INFRASTRUCTURE_ERROR');
+                        expect(result.terminationReason).toContain(
+                            'INFRASTRUCTURE_FAILURE'
+                        );
                         expect(
                             result.iterations
                         ).toHaveLength(
-                            RefinementFSM.MAX_ITERATIONS
+                            DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         );
 
                         for (
@@ -507,13 +514,17 @@ describe(
                                 'CoderPatchGenerationError',
 
                             iteration:
-                                RefinementFSM.MAX_ITERATIONS
+                                DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         });
 
+                        expect(result.status).toBe('FAILED');
+                        expect(result.terminationReason).toContain(
+                            'EXPERIMENTAL_OUTPUT_FAILURE'
+                        );
                         expect(
                             result.iterations
                         ).toHaveLength(
-                            RefinementFSM.MAX_ITERATIONS
+                            DEFAULT_EXPERIMENT_LIMITS.maxTechnicalAttempts
                         );
 
                         for (

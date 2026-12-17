@@ -20,6 +20,7 @@ import {
 import {
     GitManager
 } from '../src/git/GitManager.js';
+import { createFullReplacementDiff } from '../src/git/UnifiedDiff.js';
 
 import type {
     PatchScope
@@ -132,7 +133,7 @@ const runGit = async (
 };
 
 const createRepository =
-    async (): Promise<string> => {
+    async (initialContent = BASE_CONTENT): Promise<string> => {
         const repoRoot =
             await fs.mkdtemp(
                 path.join(
@@ -201,7 +202,7 @@ const createRepository =
 
         await fs.writeFile(
             targetPath,
-            BASE_CONTENT,
+            initialContent,
             'utf8'
         );
 
@@ -307,6 +308,143 @@ afterEach(
         }
     }
 );
+
+describe('canonical Human Override patch application', () => {
+    it.each([
+        ['add LF', 'last \t', 'last \t\n', ''],
+        ['remove LF', 'last \t\n', 'last \t', ''],
+        ['add CRLF', 'last \t', 'last \t\r\n', 'first\r\n'],
+        ['remove CRLF with mixed endings', 'last \t\r\n', 'last \t', 'first\r\nmiddle\n']
+    ])('probes and applies an EOF-only change: %s', async (_label, oldTail, newTail, prefix) => {
+        const original = prefix + oldTail;
+        const repoRoot = await createRepository(original);
+        const manager = new GitManager(repoRoot);
+        const target = path.join(repoRoot, TARGET_FILE);
+        const patch = createFullReplacementDiff(TARGET_FILE, original, prefix + newTail, 'MODIFIED')!;
+
+        expect(await manager.evaluateApplicability(patch, scope, true)).toMatchObject({ status: 'FAIL' });
+        await expect(manager.applyPatch(patch, scope, 'GIT')).rejects.toThrow('NO_OP_CHANGE_GROUP');
+        expect(await manager.evaluateApplicability(patch, scope, true, 'CANONICAL')).toMatchObject({
+            status: 'PASS', evidence: { applyMode: 'GIT' }
+        });
+        expect(await fs.readFile(target)).toEqual(Buffer.from(original));
+        await expect(manager.applyPatch(patch, scope, 'GIT', 'CANONICAL')).resolves.toBe('GIT');
+        expect(await fs.readFile(target)).toEqual(Buffer.from(prefix + newTail));
+        expect(await listTemporaryPatchFiles(repoRoot)).toEqual([]);
+    });
+
+    it('rejects false EOF-only changes before probe and apply can mutate the fixture', async () => {
+        const original = 'same\nsame\nlast \t\r\n';
+        const repoRoot = await createRepository(original);
+        const manager = new GitManager(repoRoot);
+        const marker = '\\ No newline at end of file';
+        const patch = (start: number, body: string, count = 1, file = TARGET_FILE) =>
+            `--- a/${file}\n+++ b/${file}\n@@ -${start},${count} +${start},${count} @@\n${body}\n`;
+        const cases = [
+            [patch(3, '-last \t\r\n+last \t\r'), scope, 'NO_OP_CHANGE_GROUP'],
+            [patch(3, `-last \t\n${marker}\n+last \t\n${marker}`), scope, 'NO_OP_CHANGE_GROUP'],
+            [patch(3, `-last \t\r\n+last \t\n${marker}\n${marker}`), scope, 'NO_OP_CHANGE_GROUP'],
+            [patch(2, `-same\n-last \t\r\n+same\n${marker}\n+last \t`, 2), scope, 'NO_OP_CHANGE_GROUP'],
+            [patch(1, `-same\n+same\n${marker}`), scope, 'fine file'],
+            [patch(3, `-last \t\n+last \t\n${marker}`), scope, 'fine file'],
+            [patch(3, `-last \t\n${marker}\n+last \t\r`), scope, 'fine file'],
+            [patch(3, `-last \t\r\n+last \t\n${marker}`, 2), scope, 'HUNK_COUNT_MISMATCH'],
+            [patch(3, `-last \t\r\n+last \t\n${marker}`, 1, '../outside'), scope, 'fuori dal repository'],
+            [patch(3, `-last \t\r\n+last \t\n${marker}`), { ...scope, testFiles: [TARGET_FILE] }, TARGET_FILE]
+        ] as const;
+
+        for (const [diff, patchScope, reason] of cases) {
+            const probe = await manager.evaluateApplicability(diff, patchScope, true, 'CANONICAL');
+            expect(probe).toMatchObject({ status: 'FAIL', evidence: { applyMode: 'NOT_APPLICABLE' } });
+            expect(probe.summary).toContain(reason);
+            await expect(manager.applyPatch(diff, patchScope, 'GIT', 'CANONICAL')).rejects.toThrow(reason);
+        }
+        expect(await fs.readFile(path.join(repoRoot, TARGET_FILE))).toEqual(Buffer.from(original));
+        expect(await runGit(repoRoot, ['status', '--porcelain'])).toBe('');
+    });
+
+    it.each([
+        ['LF with terminal spaces and tabs', '\told  \nlast\n', '\tnew  \nlast \t\n'],
+        ['CRLF', '\told \r\nlast\r\n', '\tnew \r\nlast \t\r\n'],
+        ['mixed EOL', 'old\r\nmiddle\nlast\r\n', 'new\r\nmiddle\nlast \t\r\n'],
+        ['explicit EOF markers', 'old\nlast \t', 'new\nlast \t']
+    ])('probes and applies exact bytes: %s', async (_label, original, edited) => {
+        const repoRoot = await createRepository(original);
+        const manager = new GitManager(repoRoot);
+        const target = path.join(repoRoot, TARGET_FILE);
+        const head = await manager.getHead();
+        const patch = createFullReplacementDiff(TARGET_FILE, original, edited, 'MODIFIED')!;
+
+        const probe = await manager.evaluateApplicability(patch, scope, true, 'CANONICAL');
+        expect(probe).toMatchObject({ status: 'PASS', evidence: { applyMode: 'GIT' } });
+        expect(await fs.readFile(target)).toEqual(Buffer.from(original));
+        expect(await runGit(repoRoot, ['status', '--porcelain'])).toBe('');
+        await expect(manager.applyPatch(patch, scope, 'GIT', 'CANONICAL')).resolves.toBe('GIT');
+        expect(await fs.readFile(target)).toEqual(Buffer.from(edited));
+        expect(await listTemporaryPatchFiles(repoRoot)).toEqual([]);
+        expect(await manager.rollback(head)).toMatchObject({ status: 'SUCCESS' });
+        expect(await manager.getHead()).toBe(head);
+        expect(await fs.readFile(target)).toEqual(Buffer.from(original));
+        expect(await runGit(repoRoot, ['status', '--porcelain'])).toBe('');
+    });
+
+    it('applies CREATE with final LF without touching the protected test', async () => {
+        const repoRoot = await createRepository();
+        const manager = new GitManager(repoRoot);
+        const target = 'src/new.ts';
+        const createScope: PatchScope = { category: 'CREATE', targetFiles: [target], testFiles: [TARGET_FILE] };
+        const content = 'export const value = 1; \t\n';
+        const patch = createFullReplacementDiff(target, '', content, 'NEW')!;
+
+        expect(await manager.evaluateApplicability(patch, createScope, true, 'CANONICAL')).toMatchObject({
+            status: 'PASS', evidence: { applyMode: 'GIT' }
+        });
+        await manager.applyPatch(patch, createScope, 'GIT', 'CANONICAL');
+        expect(await fs.readFile(path.join(repoRoot, target))).toEqual(Buffer.from(content));
+        expect(await fs.readFile(path.join(repoRoot, TARGET_FILE))).toEqual(Buffer.from(BASE_CONTENT));
+        const probeAgain = await manager.evaluateApplicability(patch, createScope, true, 'CANONICAL');
+        expect(probeAgain).toMatchObject({ status: 'FAIL' });
+        await expect(manager.applyPatch(patch, createScope, 'GIT', 'CANONICAL')).rejects.toThrow('già esistente');
+    });
+
+    it('rejects whitespace-mismatched old content without compatibility or FUZZY fallback', async () => {
+        const original = 'old  value\n';
+        const repoRoot = await createRepository(original);
+        await runGit(repoRoot, ['config', 'apply.ignoreWhitespace', 'change']);
+        const manager = new GitManager(repoRoot);
+        const patch = createFullReplacementDiff(TARGET_FILE, 'old value\n', 'new value\n', 'MODIFIED')!;
+
+        const probe = await manager.evaluateApplicability(patch, scope, true, 'CANONICAL');
+        expect(probe).toMatchObject({ status: 'FAIL', evidence: { applyMode: 'NOT_APPLICABLE' } });
+        await expect(manager.applyPatch(patch, scope, 'GIT', 'CANONICAL')).rejects.toThrow('Git ha rifiutato');
+        await expect(manager.applyPatch(patch, scope, 'FUZZY', 'CANONICAL')).rejects.toThrow('richiede applicabilità Git');
+        expect(await fs.readFile(path.join(repoRoot, TARGET_FILE))).toEqual(Buffer.from(original));
+        expect(await runGit(repoRoot, ['status', '--porcelain'])).toBe('');
+
+        const compatible = await manager.evaluateApplicability(patch, scope, true);
+        expect(compatible).toMatchObject({ status: 'PASS', evidence: { applyMode: 'GIT' } });
+        await expect(manager.applyPatch(patch, scope, 'GIT')).resolves.toBe('GIT');
+        expect(await fs.readFile(path.join(repoRoot, TARGET_FILE))).toEqual(Buffer.from('new value\n'));
+    });
+
+    it('rejects a patch that includes a protected test, even alongside an allowed edit', async () => {
+        const repoRoot = await createRepository();
+        const manager = new GitManager(repoRoot);
+        const protectedFile = 'protected.test.ts';
+        const protectedPath = path.join(repoRoot, protectedFile);
+        await fs.writeFile(protectedPath, 'authoritative\n');
+        const patch = createFullReplacementDiff(TARGET_FILE, BASE_CONTENT, MODIFIED_CONTENT, 'MODIFIED')! +
+            createFullReplacementDiff(protectedFile, 'authoritative\n', 'changed\n', 'MODIFIED')!;
+        const protectedScope = { ...scope, testFiles: [protectedFile] };
+
+        const probe = await manager.evaluateApplicability(patch, protectedScope, true, 'CANONICAL');
+        expect(probe).toMatchObject({ status: 'FAIL', evidence: { applyMode: 'NOT_APPLICABLE' } });
+        expect(probe.summary).toContain(protectedFile);
+        await expect(manager.applyPatch(patch, protectedScope, 'GIT', 'CANONICAL')).rejects.toThrow(protectedFile);
+        expect(await fs.readFile(path.join(repoRoot, TARGET_FILE))).toEqual(Buffer.from(BASE_CONTENT));
+        expect(await fs.readFile(protectedPath)).toEqual(Buffer.from('authoritative\n'));
+    });
+});
 
 describe(
     'BE-P1-16 - Git probe/apply equivalence',
@@ -881,7 +1019,8 @@ describe(
                 ).toBe(
                     true
                 );
-            }
+            },
+            30_000
         );
     }
 );

@@ -15,7 +15,7 @@ import {
 
 import {
     ArtifactPersistenceInvariantError,
-    assertStoredRunV3PersistenceInvariants
+    assertStoredRunV4PersistenceInvariants
 } from '../src/telemetry/ArtifactPersistenceInvariants.js';
 
 import {
@@ -25,7 +25,7 @@ import {
 import type {
     ExperimentModelConfig,
     ExperimentProfileV3,
-    StoredRunV3
+    StoredRunV4
 } from '../src/types/analytics.js';
 
 import type {
@@ -56,6 +56,13 @@ const TARGET_SOURCE =
     [
         'def target():',
         '    return False',
+        ''
+    ].join('\n');
+
+const TEST_SOURCE =
+    [
+        'def test_target():',
+        '    assert target() is False',
         ''
     ].join('\n');
 
@@ -144,6 +151,9 @@ const createSession = ():
 
             oracleDurationMs:
                 0,
+
+            oracleDurationAvailable:
+                true,
 
             orchestrationOverheadMs:
                 0,
@@ -364,14 +374,14 @@ const createStorage = async ():
     };
 };
 
-const saveValidV3 = async (
+const saveValidV4 = async (
     storage:
         TelemetryStorage
 ): Promise<string> => {
     const modelConfig =
         createModelConfig();
 
-    return storage.saveRun(
+    return storage.saveLegacyRun(
         createSession(),
         'MULTI_AGENT',
         modelConfig,
@@ -382,11 +392,15 @@ const saveValidV3 = async (
         {
             [TARGET_FILE]:
                 TARGET_SOURCE
+        },
+        {
+            [TEST_FILE]:
+                TEST_SOURCE
         }
     );
 };
 
-const readPersistedV3 = async (
+const readPersistedV4 = async (
     directory:
         string
 ): Promise<{
@@ -397,7 +411,7 @@ const readPersistedV3 = async (
     string;
 
     readonly run:
-    StoredRunV3;
+    StoredRunV4;
 }> => {
     const filenames =
         (
@@ -442,7 +456,7 @@ const readPersistedV3 = async (
     const parsed =
         JSON.parse(
             text
-        ) as StoredRunV3;
+        ) as StoredRunV4;
 
     return {
         filename,
@@ -453,7 +467,7 @@ const readPersistedV3 = async (
 };
 
 describe(
-    'BE-P1-32 - issueSpec auditabile nella Fixture Provenance V3',
+    'BE-P1-32 - issueSpec auditabile nella Fixture Provenance V4',
     () => {
         afterEach(
             async () => {
@@ -482,7 +496,7 @@ describe(
         );
 
         it(
-            'salva i nuovi artifact come V3 con issueSpec esplicitamente auditabile',
+            'salva i nuovi artifact come V4 con issueSpec esplicitamente auditabile',
             async () => {
                 const {
                     directory,
@@ -490,19 +504,19 @@ describe(
                 } =
                     await createStorage();
 
-                await saveValidV3(
+                await saveValidV4(
                     storage
                 );
 
                 const persisted =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
                 expect(
                     persisted.run.schemaVersion
                 ).toBe(
-                    3
+                    4
                 );
 
                 expect(
@@ -531,7 +545,7 @@ describe(
         );
 
         it(
-            'mantiene issueSpec invariato nel round-trip V3',
+            'mantiene issueSpec invariato nel round-trip V4',
             async () => {
                 const {
                     directory,
@@ -540,12 +554,12 @@ describe(
                     await createStorage();
 
                 const runId =
-                    await saveValidV3(
+                    await saveValidV4(
                         storage
                     );
 
                 const before =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
@@ -561,15 +575,15 @@ describe(
                 expect(
                     loaded?.schemaVersion
                 ).toBe(
-                    3
+                    4
                 );
 
                 if (
                     loaded === null ||
-                    loaded.schemaVersion !== 3
+                    loaded.schemaVersion !== 4
                 ) {
                     throw new Error(
-                        'Il round-trip non ha restituito un artifact V3.'
+                        'Il round-trip non ha restituito un artifact V4.'
                     );
                 }
 
@@ -594,7 +608,7 @@ describe(
                 );
 
                 const after =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
@@ -607,7 +621,7 @@ describe(
         );
 
         it(
-            'rifiuta un V3 quando fixture.issueSpec non coincide con session.issueSpec',
+            'rifiuta un V4 quando fixture.issueSpec non coincide con session.issueSpec',
             async () => {
                 const {
                     directory,
@@ -615,17 +629,17 @@ describe(
                 } =
                     await createStorage();
 
-                await saveValidV3(
+                await saveValidV4(
                     storage
                 );
 
                 const persisted =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
                 const invalidRun:
-                    StoredRunV3 = {
+                    StoredRunV4 = {
                     ...persisted.run,
 
                     experimentProfile: {
@@ -649,7 +663,7 @@ describe(
                     unknown;
 
                 try {
-                    assertStoredRunV3PersistenceInvariants(
+                    assertStoredRunV4PersistenceInvariants(
                         invalidRun
                     );
                 } catch (
@@ -678,7 +692,7 @@ describe(
         );
 
         it(
-            'rifiuta un V3 con fixture.issueSpec vuoto',
+            'rifiuta un V4 con fixture.issueSpec vuoto',
             async () => {
                 const {
                     directory,
@@ -686,17 +700,17 @@ describe(
                 } =
                     await createStorage();
 
-                await saveValidV3(
+                await saveValidV4(
                     storage
                 );
 
                 const persisted =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
                 const invalidRun:
-                    StoredRunV3 = {
+                    StoredRunV4 = {
                     ...persisted.run,
 
                     experimentProfile: {
@@ -720,7 +734,7 @@ describe(
                     unknown;
 
                 try {
-                    assertStoredRunV3PersistenceInvariants(
+                    assertStoredRunV4PersistenceInvariants(
                         invalidRun
                     );
                 } catch (
@@ -749,7 +763,7 @@ describe(
         );
 
         it(
-            'mantiene schemaVersion 3 e issueSpec dopo updateRun',
+            'mantiene schemaVersion 4 e issueSpec dopo updateRun',
             async () => {
                 const {
                     storage
@@ -757,7 +771,7 @@ describe(
                     await createStorage();
 
                 const runId =
-                    await saveValidV3(
+                    await saveValidV4(
                         storage
                     );
 
@@ -772,10 +786,10 @@ describe(
 
                 if (
                     existing === null ||
-                    existing.schemaVersion !== 3
+                    existing.schemaVersion !== 4
                 ) {
                     throw new Error(
-                        'Artifact V3 appena salvato non trovato.'
+                        'Artifact V4 appena salvato non trovato.'
                     );
                 }
 
@@ -797,15 +811,15 @@ describe(
                 expect(
                     updated?.schemaVersion
                 ).toBe(
-                    3
+                    4
                 );
 
                 if (
                     updated === null ||
-                    updated.schemaVersion !== 3
+                    updated.schemaVersion !== 4
                 ) {
                     throw new Error(
-                        'updateRun non ha preservato la schemaVersion V3.'
+                        'updateRun non ha preservato la schemaVersion V4.'
                     );
                 }
 
@@ -840,12 +854,12 @@ describe(
                 } =
                     await createStorage();
 
-                await saveValidV3(
+                await saveValidV4(
                     storage
                 );
 
                 const persisted =
-                    await readPersistedV3(
+                    await readPersistedV4(
                         directory
                     );
 
@@ -861,6 +875,8 @@ describe(
 
                 rawV2.schemaVersion =
                     2;
+
+                delete rawV2.testSources;
 
                 delete rawV2
                     .experimentProfile

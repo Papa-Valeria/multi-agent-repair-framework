@@ -43,6 +43,9 @@ import type {
 import type {
     OracleResult
 } from '../src/types/domain.js';
+import {
+    PATCH_HASH_V1
+} from '../src/types/experimentV5.js';
 
 import type {
     BuildSyntaxOracle
@@ -286,8 +289,8 @@ const createDependencies =
                     ) => string
                 >()
                     .mockImplementation(
-                        () =>
-                            'patch-hash'
+                        (patch) =>
+                            PATCH_HASH_V1(patch)
                     ),
 
             evaluateApplicability:
@@ -306,9 +309,9 @@ const createDependencies =
                     >
                 >()
                     .mockImplementation(
-                        async () =>
+                        async (patch) =>
                             createApplicabilityFailure(
-                                'patch-hash'
+                                PATCH_HASH_V1(patch)
                             )
                     ),
 
@@ -478,7 +481,7 @@ describe(
     'BE-P1-18 - RefinementFSM runtime limits',
     () => {
         it(
-            'non supera maxIterations durante i fallimenti di generazione refinable',
+            'il budget globale degli attempt include gli errori di generazione',
             async () => {
                 const dependencies =
                     createDependencies();
@@ -515,7 +518,7 @@ describe(
                     dependencies.coder
                         .generatePatch
                 ).toHaveBeenCalledTimes(
-                    2
+                    1
                 );
 
                 expect(
@@ -535,7 +538,7 @@ describe(
                 expect(
                     result.iterations
                 ).toHaveLength(
-                    2
+                    1
                 );
 
                 expect(
@@ -544,14 +547,13 @@ describe(
                             iteration.iteration
                     )
                 ).toEqual([
-                    1,
-                    2
+                    1
                 ]);
 
                 expect(
                     result.currentIteration
                 ).toBe(
-                    2
+                    1
                 );
 
                 expect(
@@ -754,7 +756,7 @@ describe(
         );
 
         it(
-            'mantiene separati budget semantico e budget tecnico',
+            'il budget technical attempt è globale senza alterare maxIterations',
             async () => {
                 const dependencies =
                     createDependencies();
@@ -780,45 +782,39 @@ describe(
                     );
 
                 /*
-                 * Ogni iterazione semantica esaurisce due
-                 * technical attempts prima del refinement.
+                 * Il budget V5 limita a due le invocation Coder totali,
+                 * anche se maxIterations consente due target semantici.
                  */
                 expect(
                     dependencies.coder
                         .generatePatch
                 ).toHaveBeenCalledTimes(
-                    4
+                    2
                 );
 
                 expect(
                     dependencies.git
                         .evaluateApplicability
                 ).toHaveBeenCalledTimes(
-                    4
+                    2
                 );
 
                 expect(
                     dependencies.context
                         .buildTechnicalRetryPayload
                 ).toHaveBeenCalledTimes(
-                    2
-                );
-
-                /*
-                 * Solo il fallimento della prima iterazione
-                 * produce un nuovo payload semantico.
-                 */
-                expect(
-                    dependencies.context
-                        .buildRefinementPayload
-                ).toHaveBeenCalledTimes(
                     1
                 );
 
                 expect(
+                    dependencies.context
+                        .buildRefinementPayload
+                ).not.toHaveBeenCalled();
+
+                expect(
                     result.iterations
                 ).toHaveLength(
-                    2
+                    1
                 );
 
                 expect(
@@ -831,15 +827,11 @@ describe(
                 expect(
                     result.iterations[1]
                         ?.technicalAttempts
-                ).toBe(
-                    2
-                );
+                ).toBeUndefined();
 
                 expect(
                     result.currentIteration
-                ).toBe(
-                    2
-                );
+                ).toBe(1);
 
                 expect(
                     result.maxIterations

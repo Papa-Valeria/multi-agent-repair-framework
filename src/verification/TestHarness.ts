@@ -7,6 +7,7 @@ import type {
 import { ProcessRunner } from './ProcessRunner.js';
 import { pytestResultParser } from './PytestSummaryParser.js';
 import type { TestResultParser } from './TestResultParser.js';
+import type { JavaOracleProcessResult } from './JavaJUnitRunner.js';
 
 export interface FunctionalTestEvaluationParams {
   readonly config?: FunctionalTestOracleConfig;
@@ -15,7 +16,10 @@ export interface FunctionalTestEvaluationParams {
 
 export class TestHarness {
   constructor(
-    private readonly resultParser: TestResultParser = pytestResultParser
+    private readonly resultParser: TestResultParser = pytestResultParser,
+    private readonly javaLauncher?: (
+      root: string, files: readonly string[], timeoutMs: number
+    ) => Promise<JavaOracleProcessResult>
   ) { }
 
   private reportStateFromStatus(oracleStatus: OracleStatus, timedOut: boolean): {
@@ -98,7 +102,10 @@ export class TestHarness {
       : [...config.args, ...oracleFiles];
 
     try {
-      const result = await ProcessRunner.execute(
+      const javaResult = this.javaLauncher
+        ? await this.javaLauncher(config.cwd, oracleFiles, config.timeoutMs)
+        : undefined;
+      const result = javaResult ?? await ProcessRunner.execute(
         config.command,
         executionArgs,
         {
@@ -112,7 +119,11 @@ export class TestHarness {
       const stderr = result.stderr;
       const output = `${stdout}\n${stderr}`;
 
-      const testSummary = this.resultParser.parse(output);
+      const testSummary = result.executionError?.startsWith('UNCONFIRMED_PROCESS_CLEANUP:')
+        ? null
+        : javaResult
+          ? javaResult.testSummary ?? null
+          : this.resultParser.parse(this.resultParser.output === 'STDOUT' ? stdout : output);
       const exitCode = result.exitCode;
 
       const isExpectedPassExit =
@@ -158,6 +169,8 @@ export class TestHarness {
                 ? `Il test runner è terminato con exit code ${exitCode}, classificato dalla policy come errore di esecuzione.`
                 : isUnexpectedExit
                   ? `Il test runner è terminato con exit code ${exitCode}, non previsto dalla expected exit policy.`
+                  : testSummary?.executionError
+                    ? testSummary.executionError
                   : testSummary === null
                     ? 'Il test runner non ha prodotto un riepilogo dei test valido.'
                     : testSummary.zeroTestsCollected
@@ -198,6 +211,7 @@ export class TestHarness {
         assertionMessage: string;
         stackTrace: string;
       }> = [];
+      if (testSummary?.failureDetails) failureDetails.push(...testSummary.failureDetails);
 
       if (!isSuccess) {
         if (result.timedOut) {

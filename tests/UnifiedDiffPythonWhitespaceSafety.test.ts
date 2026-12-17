@@ -41,6 +41,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 3,
+                                    newCount: 3,
+
                                     oldStart:
                                         5,
 
@@ -140,6 +143,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 2,
+
                                     oldStart:
                                         2,
 
@@ -205,6 +211,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 2,
+
                                     oldStart:
                                         3,
 
@@ -273,6 +282,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 3,
+                                    newCount: 2,
+
                                     oldStart:
                                         5,
 
@@ -347,6 +359,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 1,
+                                    newCount: 0,
+
                                     oldStart:
                                         3,
 
@@ -398,6 +413,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 3,
+
                                     oldStart:
                                         5,
 
@@ -472,6 +490,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 3,
+
                                     oldStart:
                                         2,
 
@@ -554,6 +575,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 2,
+
                                     oldStart:
                                         11,
 
@@ -618,6 +642,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 3,
+                                    newCount: 3,
+
                                     oldStart:
                                         6,
 
@@ -701,6 +728,9 @@ describe(
                         const hunks:
                             readonly ParsedHunk[] = [
                                 {
+                                    oldCount: 2,
+                                    newCount: 2,
+
                                     oldStart:
                                         2,
 

@@ -25,6 +25,7 @@ import type {
 import {
     RefinementFSM
 } from '../src/orchestration/RefinementFSM.js';
+import { PATCH_HASH_V1 } from '../src/types/experimentV5.js';
 
 import {
     TelemetryTracker
@@ -59,6 +60,8 @@ const patch = [
 
 const testReport:
     TestExecutionReport = {
+    stdoutTruncated: false,
+    stderrTruncated: false,
     oracleStatus:
         'FAIL',
 
@@ -229,7 +232,7 @@ const applicability:
             'GIT',
 
         patchHash:
-            'patch-hash'
+            PATCH_HASH_V1(patch)
     }
 };
 
@@ -251,6 +254,8 @@ const buildSyntax:
         'Build valida.',
 
     evidence: {
+        stdoutTruncated: false,
+        stderrTruncated: false,
         command:
             'python',
 
@@ -425,8 +430,8 @@ const createFsm =
 
                 computePatchHash:
                     jest.fn(
-                        () =>
-                            'patch-hash'
+                        (diff: string) =>
+                            PATCH_HASH_V1(diff)
                     ),
 
                 evaluateApplicability:
@@ -517,7 +522,8 @@ const createFsm =
                 coder,
                 reviewer,
                 contextBuilder,
-                new TelemetryTracker()
+                new TelemetryTracker(),
+                { maxIterations: 2, maxTechnicalAttempts: 1 }
             );
 
         return {

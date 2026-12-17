@@ -121,6 +121,16 @@ describe(
                     snapshot.agentUsage
                         .CODER.completionTokens
                 ).toBe(0);
+
+                expect(
+                    snapshot.agentUsage
+                        .REVIEWER.tokenUsageAvailable
+                ).toBe(false);
+
+                expect(
+                    snapshot.agentUsage
+                        .REVIEWER.promptTokens
+                ).toBeNull();
             }
         );
 
